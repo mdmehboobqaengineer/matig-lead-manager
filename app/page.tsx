@@ -128,17 +128,21 @@ export default function Home(){
      <button className="btn big" type="submit" disabled={busy}>{busy?'Signing in…':'Sign In'}</button>
      <p className="muted center">Private tool. Team profiles are created by Admin. No public access.</p>
    </form></main>;
- return <div className="app"><aside className="side">
-  <div className="sideHead"><img className="logoImg" src="/logo.svg" alt="MATIG LeadManager"/>
-  <div className="credit">{OWNER_CREDIT}</div>
-  <div className="userChip">{profile.avatar_url?<img className="avatar avatarImg" src={profile.avatar_url} alt="Profile picture"/>:<span className="avatar">{(profile.full_name||profile.email||'M').slice(0,1).toUpperCase()}</span>}
-  <span><b>{profile.full_name||'Team member'}</b><small>{profile.title?profile.title+' • ':''}{profile.email} • {profile.role.replace('_',' ')}</small></span></div></div>
-  <nav className="nav">{sections.map(s=><button key={s} className={section===s?'on':''} onClick={()=>{setSection(s);setPreview(false)}}><span className="navIcon">{icons[s]}</span>{s}
+ return <div className="app">
+ <header className="topNav">
+  <div className="brandBlock"><img className="logoImg" src="/logo.svg" alt="MATIG LeadManager"/><span className="credit">{OWNER_CREDIT}</span></div>
+  <nav className="nav" aria-label="LeadManager sections">{sections.map(s=><button key={s} className={section===s?'on':''} onClick={()=>{setSection(s);setPreview(false)}}><span className="navIcon">{icons[s]}</span>{s}
     {s==='Approval Queue'&&stats.waiting>0&&<span className="badge">{stats.waiting}</span>}</button>)}</nav>
-  <button className="btn ghost signOut" onClick={async()=>{await sb?.auth.signOut();tokenRef.current='';setToken('');setProfile(null)}}>Sign Out</button></aside>
- <main className="main"><div className="top"><div><h1>{section}</h1><p className="muted">Goal: at least 1 paying ongoing client, $500+/month target. {saveState&&<span className="saveState">{saveState}</span>}</p></div>
-{(section==='Leads'||section==='Add Lead')&&<button className="btn" onClick={()=>setSection('Add Lead')}>+ Add Lead</button>}
-{section==='Approval Queue'&&stats.waiting>0&&<button className="btn" onClick={()=>setCountAll(5)}>{countAll?`Approve all in ${countAll}s — tap again to cancel`:`Approve All (${stats.waiting})`}</button>}</div>
+  <div className="topTools">
+   <div className="globalSearch"><span aria-hidden="true">⌕</span><input value={query} placeholder="Search leads, companies…" aria-label="Search leads" onChange={e=>{setQuery(e.target.value);setPreview(false);if(!['Dashboard','Leads','Approval Queue'].includes(section))setSection('Leads')}}/></div>
+   {(section==='Leads'||section==='Add Lead')&&<button className="btn addLeadBtn" onClick={()=>setSection('Add Lead')}>+ Add Lead</button>}
+   <div className="userChip">{profile.avatar_url?<img className="avatar avatarImg" src={profile.avatar_url} alt="Profile picture"/>:<span className="avatar">{(profile.full_name||profile.email||'M').slice(0,1).toUpperCase()}</span>}
+   <span><b>{profile.full_name||'Team member'}</b><small>{profile.title?profile.title+' • ':''}{profile.role.replace('_',' ')}</small></span></div>
+   <button className="btn ghost signOut" onClick={async()=>{await sb?.auth.signOut();tokenRef.current='';setToken('');setProfile(null)}}>Sign Out</button>
+  </div>
+ </header>
+ <main className="main">{!preview&&<div className="top"><div><p className="eyebrow">MATIG LeadManager</p><h1>{section}</h1><p className="muted">Goal: at least 1 paying ongoing client, $500+/month target. {saveState&&<span className="saveState">{saveState}</span>}</p></div>
+{section==='Approval Queue'&&stats.waiting>0&&<button className="btn" onClick={()=>setCountAll(5)}>{countAll?`Approve all in ${countAll}s — tap again to cancel`:`Approve All (${stats.waiting})`}</button>}</div>}
   {error&&<p className="error">{error} <button className="linkBtn" onClick={()=>setError('')}>dismiss</button></p>}
   {notice&&<p className="notice">{notice} <button className="linkBtn" onClick={()=>setNotice('')}>dismiss</button></p>}
   {(section==='Dashboard'||section==='Leads'||section==='Approval Queue')&&<>
@@ -226,80 +230,115 @@ function LeadPanel({leads,selected,setSelected,preview,setPreview,update,editDra
  function detailPanel(){if(!selected)return null;
   const site=selected.website?(selected.website.startsWith('http')?selected.website:'https://'+selected.website):'';
   const detail=(label:string,value:any)=><div className="sideRow"><small>{label}</small><span>{value||'—'}</span></div>;
+  const stage=selected.status==='approved'?'Approved':selected.status==='sent'?'Sent':selected.status==='replied'?'Replied':selected.draft?'Draft ready':'Researched';
+  const nextTitle=selected.status==='approved'?'Send approved draft':selected.draft?'Review and approve draft':'Prepare outreach draft';
+  const nextText=selected.status==='approved'?'This draft is approved. Choose the sender account, then send through Zoho when outreach is cleared.':selected.draft?'Check the pain evidence and draft, assign a reviewer, then approve with the 5-second safety confirmation.':'Use the pain evidence below to prepare a personalized draft for review.';
+  const timeline=[
+   {icon:'◎',title:'Lead researched',text:(selected.source||'Research source')+' • Added by '+selected.addedBy,done:true},
+   {icon:'✎',title:selected.draft?'Outreach draft ready':'Draft pending',text:selected.draftSubject||'No draft subject yet',done:!!selected.draft},
+   {icon:'✓',title:'Approval',text:['approved','sent','replied'].includes(selected.status)?'Draft approved':'Waiting for reviewer approval',done:['approved','sent','replied'].includes(selected.status)},
+   {icon:'✉',title:'Send / reply',text:selected.status==='replied'?'Client replied':selected.status==='sent'?'Message sent':'Not sent yet',done:['sent','replied'].includes(selected.status)},
+  ];
   return <article className="crmPreview">
   <div className="crmTopBar">
    <button className="btn ghost small backBtn" onClick={()=>setPreview(false)}>← Back to Leads</button>
-   <span className="crmCrumb">Leads <span aria-hidden="true">/</span> <b>{selected.company}</b></span>
+   <span className="crmCrumb">Leads <span aria-hidden="true">/</span> <b>{selected.company}</b> <span aria-hidden="true">/</span> Overview</span>
    <span className={'pill st-'+selected.status}>{selected.status.replace('_',' ')}</span>
   </div>
   <header className="crmHero">
    <span className="coAvatar heroAvatar">{initials(selected.company)}</span>
    <div className="crmHeroText">
-    <p className="crmEyebrow">Lead preview</p>
-    <h2>{selected.company}</h2>
+    <p className="crmEyebrow">Lead overview</p>
+    <h2>{selected.company} <span className="leadTag">Lead</span></h2>
     <p className="crmHeroSub">{selected.service||'Service not set'}{selected.country?' • '+selected.country:''}{selected.source?' • via '+selected.source:''}</p>
     <div className="crmHeroChips">
-     {site&&<a className="heroChip" href={site} target="_blank" rel="noreferrer">↗ {selected.website.replace(/^https?:\/\//,'').replace(/\/$/,'')}</a>}
-     {selected.contact&&<span className="heroChip">✉ {selected.contact}</span>}
-     <span className="heroChip">Reviewer: {selected.reviewer||'Unassigned'}</span>
+     <span className="heroChip hot">{selected.score>=85?'Hot lead':selected.score>=70?'Strong lead':'Researched lead'}</span>
+     {selected.service&&<span className="heroChip">{selected.service}</span>}
+     {selected.country&&<span className="heroChip">{selected.country}</span>}
+    </div>
+    <div className="crmHeroMeta">
+     {selected.contact&&<span>✉ {selected.contact}</span>}
+     {site&&<a href={site} target="_blank" rel="noreferrer">↗ {selected.website.replace(/^https?:\/\//,'').replace(/\/$/,'')}</a>}
+     <span>Reviewer: {selected.reviewer||'Unassigned'}</span>
     </div>
    </div>
-   <div className={'scoreRing '+scoreCls(selected.score)} style={{'--score':Math.min(100,Math.max(0,selected.score))} as any}>
-    <span><b>{selected.score}</b><small>/ 100</small></span>
+   <div className="heroGlass">
+    <div className="heroScore">
+     <div className={'scoreRing '+scoreCls(selected.score)} style={{'--score':Math.min(100,Math.max(0,selected.score))} as any}>
+      <span><b>{selected.score}</b><small>/ 100</small></span>
+     </div>
+     <div><small>Lead Score</small><b>{selected.score}</b><span>{selected.score>=85?'Hot':selected.score>=70?'Strong':'Developing'}</span></div>
+    </div>
+    <div className="heroGlassCell"><small>Stage</small><b>{stage}</b><span>{selected.status.replace('_',' ')}</span><i className="stageBar"><em style={{width:(selected.status==='replied'?100:selected.status==='sent'?82:selected.status==='approved'?64:selected.draft?46:28)+'%'}}/></i></div>
+    <div className="heroGlassCell"><small>Source</small><b>{selected.source||'—'}</b><span>Research evidence</span></div>
+    <div className="heroGlassCell"><small>Reviewer</small><b>{selected.reviewer||'Unassigned'}</b><span>{selected.addedBy}</span></div>
    </div>
   </header>
-  <div className="crmStats">
-   <div className="crmStat"><span className="crmStatIcon">◎</span><div><b>{selected.score}/100</b><small>Lead score</small></div></div>
-   <div className="crmStat"><span className="crmStatIcon">✓</span><div><b>{selected.status.replace('_',' ')}</b><small>Status</small></div></div>
-   <div className="crmStat"><span className="crmStatIcon">⚿</span><div><b>{selected.reviewer||'Unassigned'}</b><small>Reviewer</small></div></div>
-   <div className="crmStat"><span className="crmStatIcon">⬡</span><div><b>{selected.source||'—'}</b><small>Source</small></div></div>
-  </div>
-  <div className="crmLayout">
-   <div className="crmMain">
-    {selected.pain&&<section className="crmCard painCard">
-     <div className="crmCardHead"><span className="crmCardIcon warn">!</span><div><h3>Pain evidence</h3><p>Why this lead, in their customers' words</p></div></div>
-     <p className="painText">{selected.pain}</p>
-    </section>}
-    <section className="crmCard draftCard">
-     <div className="crmCardHead"><span className="crmCardIcon">✎</span><div><h3>Outreach draft</h3><p>Auto-saves to database as you type</p></div>
-      <span className="saveState draftSave">{saveState}</span></div>
-     <label>Subject</label>
-     <input className="draftSubject" value={selected.draftSubject||''} onChange={e=>editDraft(selected.id,{draftSubject:e.target.value})} placeholder="Email subject"/>
-     <label>Message</label>
-     <textarea rows={11} value={selected.draft||''} onChange={e=>editDraft(selected.id,{draft:e.target.value})} placeholder="Personalized draft… auto-saves to database"/>
-     <p className="muted draftNote">Send unlocks only after approval. Until DKIM + exact go, send is test-only to Mehboob inbox. Refresh will not remove this draft.</p>
-    </section>
-   </div>
-   <aside className="crmSide">
-    <section className="crmCard sideCard">
-     <h3>Lead details</h3>
-     {detail('Status',<span className={'pill st-'+selected.status}>{selected.status.replace('_',' ')}</span>)}
-     {detail('Score',selected.score+' / 100')}
-     {detail('Service',selected.service)}
-     {detail('Country',selected.country)}
-     {detail('Source',selected.source)}
-     {detail('Website',site?<a href={site} target="_blank" rel="noreferrer">{selected.website.replace(/^https?:\/\//,'')}</a>:'—')}
-     {detail('Contact',selected.contact)}
-     {detail('Added by',selected.addedBy)}
-    </section>
-    <section className="crmCard sideCard">
-     <h3>Workflow</h3>
-     <label>Assign reviewer</label>
-     <select value={selected.reviewer||''} onChange={e=>update(selected.id,{reviewer:e.target.value,status:'assigned'})}><option value="">Select team member</option><option>Saqib</option><option>Komal</option><option>Mehboob</option></select>
-     <label>Sender account</label>
-     <select value={sender} onChange={e=>setSender(e.target.value)}><option>mehboob@matigtechnologix.online</option><option>Saqib Zoho account</option><option>Komal Zoho account</option><option>Future Google account</option></select>
-     <div className="crmSteps">
-      <span className="done">1 Researched</span>
-      <span className={selected.draft?'done':''}>2 Draft</span>
-      <span className={selected.status==='approved'||selected.status==='sent'?'done':''}>3 Approved</span>
-      <span className={selected.status==='sent'||selected.status==='replied'?'done':''}>4 Sent</span>
-     </div>
-    </section>
+
+  <div className="crmGrid">
+   <section className="crmCard timelineCard">
+    <div className="crmCardHead"><span className="crmCardIcon">◷</span><div><h3>Timeline Activity</h3><p>Current workflow for this lead</p></div></div>
+    <div className="timeline">
+     {timeline.map((t,i)=><div className={'timelineItem '+(t.done?'done':'')} key={t.title}>
+      <span className="timelineIcon">{t.icon}</span>
+      <div><b>{t.title}</b><p>{t.text}</p></div>
+      <small>{i===0?'Step 1':i===1?'Step 2':i===2?'Step 3':'Step 4'}</small>
+     </div>)}
+    </div>
+   </section>
+
+   <section className="crmCard painCard">
+    <div className="crmCardHead"><span className="crmCardIcon warn">◎</span><div><h3>Pain Evidence</h3><p>Why this lead, in their customers' words</p></div>
+     <span className="evidenceTag">{selected.score>=85?'High signal':'Research signal'}</span></div>
+    {selected.pain?<div className="painQuote"><span aria-hidden="true">“</span><p className="painText">{selected.pain}</p></div>
+     :<p className="muted">No pain evidence recorded yet. Add exact customer evidence before outreach.</p>}
+    <div className="painFoot"><span>Source: {selected.source||'—'}</span><span>Score {selected.score}/100</span></div>
+   </section>
+
+   <section className="crmCard nextCard">
+    <div className="crmCardHead"><span className="crmCardIcon">✦</span><div><h3>Next Best Action</h3><p>Review, approve, then send safely</p></div>
+     <span className="evidenceTag">Recommended</span></div>
+    <h4>{nextTitle}</h4><p className="nextText">{nextText}</p>
+    <label>Assign reviewer</label>
+    <select value={selected.reviewer||''} onChange={e=>update(selected.id,{reviewer:e.target.value,status:'assigned'})}><option value="">Select team member</option><option>Saqib</option><option>Komal</option><option>Mehboob</option></select>
+    <label>Sender account</label>
+    <select value={sender} onChange={e=>setSender(e.target.value)}><option>mehboob@matigtechnologix.online</option><option>Saqib Zoho account</option><option>Komal Zoho account</option><option>Future Google account</option></select>
     <div className="crmActions">
      <button className="btn ghost" onClick={()=>setCount(0)}>Edit / Cancel</button>
      {selected.status!=='approved'
-      ?<button className="btn" onClick={()=>setCount(count?0:5)}>{count?`Confirm approve in ${count}s — tap to cancel`:'Approve draft'}</button>
-      :<button className="btn" onClick={async()=>{try{const j=await api('/api/send',{method:'POST',body:JSON.stringify({leadId:selected.id,sender})});setNotice(j.testMode?`Test sent only to ${j.to}`:'Sent')}catch(e:any){setError(e.message)}}}>Send via Zoho</button>}
+      ?<button className="btn" onClick={()=>setCount(count?0:5)}>{count?`Confirm approve in ${count}s — tap to cancel`:'Approve draft →'}</button>
+      :<button className="btn" onClick={async()=>{try{const j=await api('/api/send',{method:'POST',body:JSON.stringify({leadId:selected.id,sender})});setNotice(j.testMode?`Test sent only to ${j.to}`:'Sent')}catch(e:any){setError(e.message)}}}>Send via Zoho →</button>}
+    </div>
+    <p className="muted draftNote">Approval uses a 5-second safety timer. Until DKIM + exact go, send is test-only to Mehboob inbox.</p>
+   </section>
+
+   <section className="crmCard draftCard composerCard">
+    <div className="crmCardHead"><span className="crmCardIcon">✉</span><div><h3>Email Composer</h3><p>Personalized draft — auto-saves to database as you type</p></div>
+     <span className="saveState draftSave">{saveState}</span></div>
+    <div className="composerRow"><span>To</span><b>{selected.contact||selected.company}</b></div>
+    <label>Subject</label>
+    <input className="draftSubject" value={selected.draftSubject||''} onChange={e=>editDraft(selected.id,{draftSubject:e.target.value})} placeholder="Email subject"/>
+    <label>Message</label>
+    <textarea rows={11} value={selected.draft||''} onChange={e=>editDraft(selected.id,{draft:e.target.value})} placeholder="Personalized draft… auto-saves to database"/>
+    <p className="muted draftNote">Refresh will not remove this draft. Send unlocks only after approval.</p>
+   </section>
+
+   <aside className="crmCard sideCard snapshotCard">
+    <div className="crmCardHead"><span className="crmCardIcon">⬡</span><div><h3>Lead Snapshot</h3><p>All recorded details</p></div></div>
+    {detail('Status',<span className={'pill st-'+selected.status}>{selected.status.replace('_',' ')}</span>)}
+    {detail('Score',selected.score+' / 100')}
+    {detail('Service',selected.service)}
+    {detail('Country',selected.country)}
+    {detail('Source',selected.source)}
+    {detail('Website',site?<a href={site} target="_blank" rel="noreferrer">{selected.website.replace(/^https?:\/\//,'')}</a>:'—')}
+    {detail('Contact',selected.contact)}
+    {detail('Reviewer',selected.reviewer||'Unassigned')}
+    {detail('Added by',selected.addedBy)}
+    <div className="crmSteps">
+     <span className="done">1 Researched</span>
+     <span className={selected.draft?'done':''}>2 Draft</span>
+     <span className={selected.status==='approved'||selected.status==='sent'||selected.status==='replied'?'done':''}>3 Approved</span>
+     <span className={selected.status==='sent'||selected.status==='replied'?'done':''}>4 Sent</span>
     </div>
    </aside>
   </div>
@@ -365,7 +404,7 @@ function Settings({profile,sb,saveProfile,setNotice,setError}:any){
    setSaving(false);
  }
  return <form className="panel settingsPanel" onSubmit={save}><h2>My Profile</h2>
-  <p className="muted">Your profile data is stored in the database and shown in the sidebar. Email is your login and role is assigned by Admin, so those two cannot be changed here.</p>
+  <p className="muted">Your profile data is stored in the database and shown in the top bar. Email is your login and role is assigned by Admin, so those two cannot be changed here.</p>
   <div className="settingsGrid"><div className="picCol">
    {avatar?<img className="profilePic" src={avatar} alt="Profile picture"/>
      :<span className="profilePic profilePicFallback">{(name||profile.email||'M').slice(0,1).toUpperCase()}</span>}
