@@ -111,3 +111,13 @@ hr{border:0;border-top:1px solid var(--line);margin:20px 0}
  .searchRow{flex-direction:column}
  .btn{min-height:44px}
 }
+/* ---------- Settings / profile ---------- */
+.avatarImg{object-fit:cover;padding:0}
+.settingsPanel{max-width:860px}
+.settingsGrid{display:grid;grid-template-columns:200px minmax(0,1fr);gap:26px;margin-top:16px;align-items:start}
+.picCol{display:grid;gap:10px;justify-items:center;text-align:center}
+.profilePic{width:160px;height:160px;border-radius:28px;object-fit:cover;border:1px solid var(--line);box-shadow:var(--shadow);background:#fff}
+.profilePicFallback{display:grid;place-items:center;background:linear-gradient(135deg,var(--teal),var(--navy));color:#fff;font-size:64px;font-weight:900}
+.picBtn{cursor:pointer}
+input:disabled{background:#f1f5f9;color:var(--muted);cursor:not-allowed;text-transform:capitalize}
+@media(max-width:640px){.settingsGrid{grid-template-columns:1fr}.picCol{justify-items:center}}

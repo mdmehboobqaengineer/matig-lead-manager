@@ -32,3 +32,15 @@ roles/permissions, feedback/bugs, secret owner activity tracking (active/idle he
 
 ## Deploy
 Workers Builds: build `npx opennextjs-cloudflare build`, deploy `npx wrangler deploy`.
+
+## Settings / My Profile
+Settings section stores profile data (name, phone, title, bio, profile
+picture; email = login and role are read-only, role assigned by Admin) and
+shows the picture in the sidebar. Run
+`supabase/migrations/20261230_profile_settings.sql` once in the SQL Editor:
+it adds the profile columns, own-profile update policy with protected-field
+guard, and the public-read `avatars` storage bucket (each user uploads only
+to their own folder). Until that migration runs, saves fall back to the
+login's auth metadata and pictures to a resized in-profile image, so the
+section still works and persists after refresh; columns/storage take over
+automatically once the migration is applied.

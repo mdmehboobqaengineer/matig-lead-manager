@@ -2,8 +2,8 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Lead,Profile,OWNER_CREDIT} from '../lib/types';
 import {browserClient} from '../lib/supabase';
-const sections=['Dashboard','Leads','Add Lead','Approval Queue','Sent / Replies','Follow-ups','Meetings','Team & Permissions','Integrations','Feedback / Bugs'];
-const icons:Record<string,string>={'Dashboard':'◈','Leads':'◎','Add Lead':'+','Approval Queue':'✓','Sent / Replies':'✉','Follow-ups':'↻','Meetings':'◷','Team & Permissions':'⚿','Integrations':'⬡','Feedback / Bugs':'⚑'};
+const sections=['Dashboard','Leads','Add Lead','Approval Queue','Sent / Replies','Follow-ups','Meetings','Team & Permissions','Integrations','Feedback / Bugs','Settings'];
+const icons:Record<string,string>={'Dashboard':'◈','Leads':'◎','Add Lead':'+','Approval Queue':'✓','Sent / Replies':'✉','Follow-ups':'↻','Meetings':'◷','Team & Permissions':'⚿','Integrations':'⬡','Feedback / Bugs':'⚑','Settings':'⚙'};
 function mapLead(r:any,drafts:any[]):Lead{const d=drafts.find((x:any)=>x.lead_id===r.id);return{id:r.id,company:r.company,website:r.website||'',country:r.country||'',service:r.service||'',score:r.score||0,status:r.status,pain:r.pain_evidence||'',contact:r.contact||'',source:r.source||'',addedBy:r.added_by||OWNER_CREDIT,reviewer:r.reviewer_name||'',draft:d?.body||'',draftSubject:d?.subject||''}}
 const UI_KEY='matig-leadmanager-ui';
 export default function Home(){
@@ -84,6 +84,19 @@ export default function Home(){
  async function addLead(e:any){e.preventDefault();const f=new FormData(e.target);setBusy(true);
    try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'create',company:f.get('company'),website:f.get('website'),country:f.get('country'),service:f.get('service'),pain:f.get('pain'),contact:f.get('contact')})});
    const lead=mapLead(j.lead,[]);setLeads([lead,...leads]);setSelected(lead);setSection('Leads');setNotice('Lead saved to database — it stays after refresh.')}catch(err:any){setError(err.message)}setBusy(false)}
+ async function saveProfile(patch:any){
+   const r=await fetch('/api/profile',{method:'PATCH',headers:{'content-type':'application/json',authorization:`Bearer ${tokenRef.current}`},body:JSON.stringify(patch)});
+   const j=await r.json().catch(()=>({}));
+   if(r.ok&&j.profile){setProfile(j.profile);return j.profile}
+   if(j.fallback==='auth_metadata'&&sb){
+     // Settings migration not run yet: save to the login's own metadata so
+     // the profile still persists across refresh; columns take over later.
+     const {data,error}=await sb.auth.updateUser({data:{profile_settings:{full_name:patch.full_name,phone:patch.phone,title:patch.title,bio:patch.bio,avatar_url:patch.avatar_url}}});
+     if(error)throw new Error(error.message);
+     const merged={...(profile as any),...patch};setProfile(merged);return merged;
+   }
+   throw new Error(j.error||('Save failed '+r.status));
+ }
  if(booting)return <main className="loginWrap"><div className="loginCard center"><img className="logoImg" src="/logo.svg" alt="MATIG LeadManager"/><div className="spinner"/><p className="muted">Restoring your session…</p></div></main>;
  if(!token||!profile)return <main className="loginWrap">
    <section className="loginHero">
@@ -111,8 +124,8 @@ export default function Home(){
  return <div className="app"><aside className="side">
   <div className="sideHead"><img className="logoImg" src="/logo.svg" alt="MATIG LeadManager"/>
   <div className="credit">{OWNER_CREDIT}</div>
-  <div className="userChip"><span className="avatar">{(profile.full_name||profile.email||'M').slice(0,1).toUpperCase()}</span>
-  <span><b>{profile.full_name||'Team member'}</b><small>{profile.email} • {profile.role.replace('_',' ')}</small></span></div></div>
+  <div className="userChip">{profile.avatar_url?<img className="avatar avatarImg" src={profile.avatar_url} alt="Profile picture"/>:<span className="avatar">{(profile.full_name||profile.email||'M').slice(0,1).toUpperCase()}</span>}
+  <span><b>{profile.full_name||'Team member'}</b><small>{profile.title?profile.title+' • ':''}{profile.email} • {profile.role.replace('_',' ')}</small></span></div></div>
   <nav className="nav">{sections.map(s=><button key={s} className={section===s?'on':''} onClick={()=>setSection(s)}><span className="navIcon">{icons[s]}</span>{s}
     {s==='Approval Queue'&&stats.waiting>0&&<span className="badge">{stats.waiting}</span>}</button>)}</nav>
   <button className="btn ghost signOut" onClick={async()=>{await sb?.auth.signOut();tokenRef.current='';setToken('');setProfile(null)}}>Sign Out</button></aside>
@@ -151,6 +164,7 @@ export default function Home(){
    {profile.is_owner_secret&&<><hr/><h3>Owner Activity</h3><button className="btn ghost" onClick={async()=>{try{const j=await api('/api/activity');setActivity(j.activity)}catch(e:any){setError(e.message)}}}>Load Activity Report</button>
    {activity.slice(0,50).map((a:any)=><p key={a.id} className="muted">{new Date(a.created_at).toLocaleString()} • {a.profiles?.email||a.profile_id} • {a.action} • active {a.active_seconds}s idle {a.idle_seconds}s</p>)}</>}</div>}
   {section==='Integrations'&&<Integrations/>}
+  {section==='Settings'&&<Settings key={profile.id} profile={profile} sb={sb} saveProfile={saveProfile} setNotice={setNotice} setError={setError}/>}
   {section==='Feedback / Bugs'&&<Feedback api={api} items={feedback} setItems={setFeedback} setNotice={setNotice} setError={setError}/>}
  </main></div>
 }
@@ -212,4 +226,72 @@ function Meetings({leads,api,setNotice,setError}:any){
    <div className="muted">Deadline: {m.deadline_at?new Date(m.deadline_at).toLocaleString():'-'} • {m.notes||''}</div>
    <div className="row">{['done','cancelled','rescheduled'].map(s=><button key={s} className="btn ghost small" onClick={async()=>{await api('/api/meetings',{method:'POST',body:JSON.stringify({type:'status',id:m.id,status:s})});load()}}>{s}</button>)}</div></div>)}
  </div></div>
+}
+
+function Settings({profile,sb,saveProfile,setNotice,setError}:any){
+ const[name,setName]=useState(profile.full_name||'');const[phone,setPhone]=useState(profile.phone||'');
+ const[title,setTitle]=useState(profile.title||'');const[bio,setBio]=useState(profile.bio||'');
+ const[avatar,setAvatar]=useState(profile.avatar_url||'');const[saving,setSaving]=useState(false);const[uploading,setUploading]=useState(false);
+ async function pickPic(e:any){
+   const file=e.target.files?.[0];e.target.value='';if(!file)return;
+   if(!file.type.startsWith('image/')){setError('Please choose an image file for the profile picture.');return}
+   if(file.size>5*1024*1024){setError('Profile picture must be under 5 MB.');return}
+   setUploading(true);setError('');
+   try{
+     // Preferred: Supabase Storage bucket "avatars" (created by the settings
+     // migration), one folder per user. Public URL is stored on the profile.
+     const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+     const path=`${profile.id}/avatar-${Date.now()}.${ext}`;
+     const up=await sb.storage.from('avatars').upload(path,file,{upsert:true,contentType:file.type});
+     if(!up.error){
+       const pub=sb.storage.from('avatars').getPublicUrl(path);
+       setAvatar(pub.data.publicUrl);setNotice('Picture uploaded — press Save Profile to keep it.');
+     }else{
+       // Bucket not created yet: resize in the browser and store the image
+       // itself on the profile so the picture still saves and persists.
+       const url=await resizeImage(file,400);
+       setAvatar(url);setNotice('Picture ready — press Save Profile to keep it.');
+     }
+   }catch(err:any){setError(err.message)}
+   setUploading(false);
+ }
+ async function save(e:any){e.preventDefault();setSaving(true);setError('');
+   try{
+     await saveProfile({full_name:name.trim(),phone:phone.trim(),title:title.trim(),bio:bio.trim(),avatar_url:avatar||null});
+     setNotice('Profile saved to database — it stays after refresh.');
+   }catch(err:any){setError(err.message)}
+   setSaving(false);
+ }
+ return <form className="panel settingsPanel" onSubmit={save}><h2>My Profile</h2>
+  <p className="muted">Your profile data is stored in the database and shown in the sidebar. Email is your login and role is assigned by Admin, so those two cannot be changed here.</p>
+  <div className="settingsGrid"><div className="picCol">
+   {avatar?<img className="profilePic" src={avatar} alt="Profile picture"/>
+     :<span className="profilePic profilePicFallback">{(name||profile.email||'M').slice(0,1).toUpperCase()}</span>}
+   <label className="btn ghost small picBtn">{uploading?'Uploading…':'Upload Picture'}
+     <input type="file" accept="image/*" hidden onChange={pickPic} disabled={uploading}/></label>
+   {avatar&&<button type="button" className="btn ghost small" onClick={()=>setAvatar('')}>Remove Picture</button>}
+   <p className="muted small">JPG/PNG/WebP, under 5 MB. Saved with your profile.</p>
+  </div><div>
+   <label>Full name *</label><input value={name} onChange={e=>setName(e.target.value)} required maxLength={120} placeholder="Muhammad Mehboob"/>
+   <label>Email (login)</label><input value={profile.email} disabled/>
+   <label>Role</label><input value={profile.role.replace('_',' ')} disabled/>
+   <label>Title</label><input value={title} onChange={e=>setTitle(e.target.value)} maxLength={120} placeholder="Project Manager"/>
+   <label>Phone</label><input value={phone} onChange={e=>setPhone(e.target.value)} maxLength={40} placeholder="+92 …" autoComplete="tel"/>
+   <label>Bio</label><textarea rows={4} value={bio} onChange={e=>setBio(e.target.value)} maxLength={1000} placeholder="Short intro shown with your profile"/>
+   <button className="btn" disabled={saving||uploading}>{saving?'Saving…':'Save Profile'}</button>
+  </div></div></form>
+}
+function resizeImage(file:File,max:number):Promise<string>{
+ return new Promise((resolve,reject)=>{
+  const img=new Image();const url=URL.createObjectURL(file);
+  img.onload=()=>{URL.revokeObjectURL(url);
+    const scale=Math.min(1,max/Math.max(img.width,img.height));
+    const c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));
+    const ctx=c.getContext('2d');if(!ctx){reject(new Error('Could not process image'));return}
+    ctx.drawImage(img,0,0,c.width,c.height);
+    resolve(c.toDataURL('image/jpeg',0.85));};
+  img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Could not read that image'))};
+  img.src=url;
+ });
 }
