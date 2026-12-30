@@ -121,3 +121,57 @@ hr{border:0;border-top:1px solid var(--line);margin:20px 0}
 .picBtn{cursor:pointer}
 input:disabled{background:#f1f5f9;color:var(--muted);cursor:not-allowed;text-transform:capitalize}
 @media(max-width:640px){.settingsGrid{grid-template-columns:1fr}.picCol{justify-items:center}}
+/* ---------- Leads redesign ---------- */
+.filterBar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0 4px;background:rgba(255,255,255,.75);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--shadow)}
+.filterBar select{width:auto;margin:0;min-height:42px;font-weight:650}
+.searchBox{position:relative;flex:1 1 260px;display:flex;align-items:center}
+.searchBox>span{position:absolute;left:13px;color:var(--muted);font-size:19px;pointer-events:none}
+.searchBox input{margin:0;padding-left:38px;padding-right:36px;min-height:42px}
+.clearX{position:absolute;right:7px;width:28px;height:28px;border:0;border-radius:50%;background:#eef4f6;color:var(--muted);cursor:pointer;font-size:17px;line-height:1}
+.leadsGrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(360px,.9fr);gap:14px;margin-top:14px;align-items:start}
+.leadTableWrap{padding:0;overflow:hidden}
+.tableHead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:18px 20px 12px}
+.tableHead h2{margin:0}.tableHead p{margin:3px 0 0}
+.tableScroll{overflow:auto;max-height:72vh}
+.leadTable{width:100%;border-collapse:collapse;font-size:14px}
+.leadTable th{position:sticky;top:0;background:#f4f9fa;color:var(--muted);text-align:left;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;padding:10px 14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);z-index:1}
+.leadTable td{padding:12px 14px;border-bottom:1px solid #edf3f5;vertical-align:middle}
+.leadTable tbody tr{cursor:pointer;transition:background .12s}
+.leadTable tbody tr:hover{background:#f4faf9}
+.leadTable tbody tr.sel{background:#ecfdf8;box-shadow:inset 3px 0 0 var(--teal)}
+.leadTable tbody tr:focus-visible{outline:2px solid var(--teal2);outline-offset:-2px}
+.companyCell{display:flex;gap:11px;align-items:center;min-width:190px}
+.companyCell small{display:block;color:var(--muted);font-size:12px;max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.coAvatar{flex:0 0 auto;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,var(--teal2),var(--navy));color:#fff;font-weight:900;font-size:14px}
+.coAvatar.big{width:54px;height:54px;border-radius:17px;font-size:19px}
+.scoreBadge{display:inline-block;min-width:38px;text-align:center;border-radius:99px;padding:3px 9px;font-weight:900;font-size:12.5px}
+.scoreBadge.hi{background:#dcfce7;color:#166534}.scoreBadge.mid{background:#ccfbf1;color:#115e59}
+.scoreBadge.low{background:#fef9c3;color:#854d0e}.scoreBadge.min{background:#f1f5f9;color:#64748b}
+.scoreBar{display:block;width:54px;height:5px;background:#e8eff2;border-radius:99px;margin-top:5px;overflow:hidden}
+.scoreBar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal2),var(--teal));border-radius:99px}
+.chev{color:#9db4c0;font-size:22px;text-align:right}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 16px;flex-wrap:wrap}
+.detailHead{display:flex;gap:13px;align-items:center}
+.detailTitle{flex:1;min-width:0}.detailTitle h2{margin:0;overflow-wrap:anywhere}.detailTitle p{margin:3px 0 0}
+.metaGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 4px}
+.metaGrid>div{background:#f7fbfb;border:1px solid var(--line);border-radius:13px;padding:10px 12px;min-width:0}
+.metaGrid small{display:block;color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
+.metaGrid b,.metaGrid a{font-size:13.5px;overflow-wrap:anywhere}
+.metaGrid .span2{grid-column:1/-1}.wrap{overflow-wrap:anywhere}
+.detailActions{margin-top:6px}.detailActions .btn{flex:1}
+.emptyState{text-align:center;padding:52px 24px;margin-top:14px}
+.emptyIcon{width:64px;height:64px;margin:0 auto 12px;border-radius:20px;display:grid;place-items:center;background:var(--mint);color:var(--teal);font-size:30px}
+@media(max-width:1180px){.leadsGrid{grid-template-columns:1fr}.detail{position:static}}
+@media(max-width:760px){
+ .filterBar select{flex:1 1 44%}
+ .leadTable thead{display:none}
+ .leadTable,.leadTable tbody,.leadTable tr,.leadTable td{display:block;width:100%}
+ .leadTable tbody tr{border-bottom:1px solid var(--line);padding:10px 6px}
+ .leadTable td{border:0;padding:5px 14px;display:flex;justify-content:space-between;gap:14px;align-items:center}
+ .leadTable td::before{content:attr(data-label);color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+ .leadTable td:first-child::before{display:none}
+ .leadTable td.chev{display:none}
+ .companyCell{min-width:0}.companyCell small{max-width:200px}
+ .metaGrid{grid-template-columns:1fr 1fr}
+ .tableScroll{max-height:none}
+}

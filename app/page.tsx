@@ -13,14 +13,17 @@ export default function Home(){
  const [sender,setSender]=useState('mehboob@matigtechnologix.online');const [count,setCount]=useState(0);const [countAll,setCountAll]=useState(0);
  const [error,setError]=useState('');const [notice,setNotice]=useState('');const [query,setQuery]=useState('');const [activity,setActivity]=useState<any[]>([]);
  const [feedback,setFeedback]=useState<any[]>([]);const [saveState,setSaveState]=useState('');const [busy,setBusy]=useState(false);const [showPw,setShowPw]=useState(false);
+ const [fStatus,setFStatus]=useState('all');const [fService,setFService]=useState('all');const [fScore,setFScore]=useState(0);const [sortBy,setSortBy]=useState('score');const [page,setPage]=useState(1);
  const saveTimer=useRef<any>(null);const pendingSave=useRef<any>(null);
  // Restore UI position (section / search / selected lead) after refresh.
  useEffect(()=>{try{const u=JSON.parse(localStorage.getItem(UI_KEY)||'{}');
    if(u.section&&sections.includes(u.section))setSection(u.section);
    if(u.query)setQuery(u.query); if(u.sender)setSender(u.sender);
+   if(u.fStatus)setFStatus(u.fStatus); if(u.fService)setFService(u.fService); if(u.fScore)setFScore(u.fScore); if(u.sortBy)setSortBy(u.sortBy);
  }catch{}},[]);
  useEffect(()=>{try{const u=JSON.parse(localStorage.getItem(UI_KEY)||'{}');
-   localStorage.setItem(UI_KEY,JSON.stringify({...u,section,query,sender,selectedId:selected?.id||u.selectedId||''}))}catch{}},[section,query,sender,selected]);
+   localStorage.setItem(UI_KEY,JSON.stringify({...u,section,query,sender,fStatus,fService,fScore,sortBy,selectedId:selected?.id||u.selectedId||''}))}catch{}},[section,query,sender,selected,fStatus,fService,fScore,sortBy]);
+ useEffect(()=>{setPage(1)},[query,fStatus,fService,fScore,sortBy,section]);
  async function api(path:string,opts:any={}){const r=await fetch(path,{...opts,headers:{'content-type':'application/json',authorization:`Bearer ${tokenRef.current}`,...(opts.headers||{})}});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Request failed '+r.status));return j}
  async function load(tok:string){const r=await fetch('/api/leads',{headers:{authorization:`Bearer ${tok}`},cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'Load failed');
    const ls=(j.leads||[]).map((x:any)=>mapLead(x,j.drafts||[]));setLeads(ls);setFeedback(j.feedback||[]);setProfile(j.profile);
@@ -55,7 +58,11 @@ export default function Home(){
    for(const l of waiting){await persist(l.id,{status:'approved',draft:l.draft,draftSubject:l.draftSubject})}
    setNotice(`Approved ${waiting.length} drafts and saved to database.`)}setCountAll(countAll-1)},1000);return()=>clearTimeout(t)},[countAll]);
  const stats=useMemo(()=>({total:leads.length,waiting:leads.filter(l=>['draft_ready','assigned'].includes(l.status)).length,approved:leads.filter(l=>l.status==='approved').length,replies:leads.filter(l=>l.status==='replied').length}),[leads]);
- const filtered=leads.filter(l=>(l.company+' '+l.service+' '+l.country+' '+l.status).toLowerCase().includes(query.toLowerCase()));
+ const services=useMemo(()=>Array.from(new Set(leads.map(l=>l.service).filter(Boolean))).sort(),[leads]);
+ const filtered=useMemo(()=>{const q=query.trim().toLowerCase();
+  const out=leads.filter(l=>(!q||(l.company+' '+l.service+' '+l.country+' '+l.status+' '+l.contact+' '+l.website+' '+l.reviewer+' '+l.pain).toLowerCase().includes(q))
+   &&(fStatus==='all'||l.status===fStatus)&&(fService==='all'||l.service===fService)&&(l.score||0)>=fScore);
+  return out.sort((a,b)=>sortBy==='company'?a.company.localeCompare(b.company):sortBy==='status'?a.status.localeCompare(b.status)||b.score-a.score:b.score-a.score)},[leads,query,fStatus,fService,fScore,sortBy]);
  async function persist(id:string,p:Partial<Lead>){setLeads(ls=>ls.map(l=>l.id===id?{...l,...p}:l));setSelected(s=>s&&s.id===id?{...s,...p}:s);
    setSaveState('Saving…');
    try{await api('/api/leads',{method:'POST',body:JSON.stringify({type:'update',id,...p})});setSaveState('Saved to database ✓')}
@@ -140,9 +147,16 @@ export default function Home(){
    <div className="card stat"><div className="num">{stats.waiting}</div><div className="muted">Drafts waiting approval</div></div>
    <div className="card stat"><div className="num">{stats.approved}</div><div className="muted">Approved, ready to send</div></div>
    <div className="card stat"><div className="num">{stats.replies}</div><div className="muted">Replies</div></div></div>}
-   <div className="searchRow"><input placeholder="Search company, service, country, status…" value={query} onChange={e=>setQuery(e.target.value)}/>
-   <button className="btn ghost" onClick={async()=>{try{await load(tokenRef.current);setNotice('Reloaded latest data from database.')}catch(e:any){setError(e.message)}}}>↻ Refresh data</button></div>
-   <LeadPanel leads={(section==='Approval Queue'?filtered.filter(l=>['draft_ready','assigned','approved'].includes(l.status)):filtered).slice(0,100)}
+   <div className="filterBar">
+    <div className="searchBox"><span aria-hidden="true">⌕</span><input placeholder="Search company, contact, website, pain…" value={query} onChange={e=>setQuery(e.target.value)} aria-label="Search leads"/>{query&&<button className="clearX" onClick={()=>setQuery('')} aria-label="Clear search">×</button>}</div>
+    <select value={fStatus} onChange={e=>setFStatus(e.target.value)} aria-label="Filter by status"><option value="all">All statuses</option>{['new','researched','draft_ready','assigned','approved','sent','replied','meeting','client','declined'].map(x=><option key={x} value={x}>{x.replace('_',' ')}</option>)}</select>
+    <select value={fService} onChange={e=>setFService(e.target.value)} aria-label="Filter by service"><option value="all">All services</option>{services.map(x=><option key={x} value={x}>{x}</option>)}</select>
+    <select value={fScore} onChange={e=>setFScore(Number(e.target.value))} aria-label="Minimum score"><option value={0}>Any score</option><option value={50}>Score 50+</option><option value={70}>Score 70+</option><option value={85}>Score 85+</option></select>
+    <select value={sortBy} onChange={e=>setSortBy(e.target.value)} aria-label="Sort leads"><option value="score">Top score first</option><option value="company">Company A–Z</option><option value="status">Status</option></select>
+    {(query||fStatus!=='all'||fService!=='all'||fScore>0)&&<button className="btn ghost small" onClick={()=>{setQuery('');setFStatus('all');setFService('all');setFScore(0)}}>Clear filters</button>}
+    <button className="btn ghost small" onClick={async()=>{try{await load(tokenRef.current);setNotice('Reloaded latest data from database.')}catch(e:any){setError(e.message)}}}>↻ Refresh</button>
+   </div>
+   <LeadPanel leads={section==='Approval Queue'?filtered.filter(l=>['draft_ready','assigned','approved'].includes(l.status)):filtered} page={page} setPage={setPage} total={leads.length}
     selected={selected} setSelected={setSelected} update={persist} editDraft={editDraft} sender={sender} setSender={setSender} count={count} setCount={setCount} api={api} setNotice={setNotice} setError={setError} saveState={saveState}/></>}
   {section==='Add Lead'&&<form className="panel formGrid" onSubmit={addLead}>
    <div><label>Company *</label><input name="company" required placeholder="Company name"/></div>
@@ -182,22 +196,45 @@ function Feedback({api,items,setItems,setNotice,setError}:any){
 }
 function Integrations(){const[items,setItems]=useState<any[]>([]);useEffect(()=>{fetch('/api/integrations').then(r=>r.json()).then(j=>setItems(j.integrations||[]))},[]);
  return <div className="cards">{items.map(x=><div className="card" key={x.provider}><b>{x.label}</b><p className="muted">{x.method}</p><span className={'pill '+(x.connected?'st-approved':'')}>{x.connected?'Connected':'Not connected'}</span></div>)}</div>}
-function LeadPanel({leads,selected,setSelected,update,editDraft,sender,setSender,count,setCount,api,setNotice,setError,saveState}:any){
- if(leads.length===0)return <div className="panel center"><h2>No leads here yet</h2><p className="muted">Manual Add Lead saves straight to the database and stays after refresh.</p></div>;
- return <div className="grid"><div className="panel leadList"><h2>Leads ({leads.length} shown)</h2>
-  {leads.map((l:Lead)=><div className={'lead'+(selected?.id===l.id?' sel':'')} key={l.id} onClick={()=>setSelected(l)}>
-   <div className="leadTop"><b>{l.company}</b><span className="score">{l.score}</span></div>
-   <div className="muted">{l.service} • {l.country} • {l.source}</div>
-   <div><span className={'pill st-'+l.status}>{l.status.replace('_',' ')}</span>{l.reviewer&&<span className="pill">Reviewer: {l.reviewer}</span>}</div>
-   <div className="muted small">Added by {l.addedBy}</div></div>)}</div>
- {selected&&<div className="panel detail"><div className="leadTop"><h2>{selected.company}</h2><span className={'pill st-'+selected.status}>{selected.status.replace('_',' ')}</span></div>
-  <p className="muted">{selected.website} • {selected.contact}</p>
-  {selected.pain&&<div className="painBox"><b>Pain evidence</b><p>{selected.pain}</p></div>}
+function LeadPanel({leads,selected,setSelected,update,editDraft,sender,setSender,count,setCount,api,setNotice,setError,saveState,page,setPage,total}:any){
+ const perPage=25;const pages=Math.max(1,Math.ceil(leads.length/perPage));const cur=Math.min(page||1,pages);
+ const rows=leads.slice((cur-1)*perPage,cur*perPage);
+ const initials=(n:string)=>n.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'L';
+ const scoreCls=(v:number)=>v>=85?'hi':v>=70?'mid':v>=50?'low':'min';
+ if(leads.length===0)return <div className="panel emptyState"><div className="emptyIcon">◎</div><h2>No leads match</h2><p className="muted">Try clearing filters, or Add Lead — manual leads save straight to the database and stay after refresh.</p></div>;
+ return <div className="leadsGrid"><div className="panel leadTableWrap">
+  <div className="tableHead"><div><h2>Leads</h2><p className="muted">{leads.length} of {total} in database • page {cur} of {pages}</p></div>
+  <span className="pill st-approved">{leads.filter((l:Lead)=>l.score>=85).length} high score</span></div>
+  <div className="tableScroll"><table className="leadTable"><thead><tr><th>Company</th><th>Service</th><th>Country</th><th>Score</th><th>Status</th><th>Reviewer</th><th></th></tr></thead>
+  <tbody>{rows.map((l:Lead)=><tr key={l.id} className={selected?.id===l.id?'sel':''} onClick={()=>setSelected(l)} tabIndex={0}
+    onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(l)}}} aria-selected={selected?.id===l.id}>
+   <td data-label="Company"><div className="companyCell"><span className="coAvatar">{initials(l.company)}</span><span><b>{l.company}</b><small>{l.website||l.contact||'—'}</small></span></div></td>
+   <td data-label="Service">{l.service||'—'}</td><td data-label="Country">{l.country||'—'}</td>
+   <td data-label="Score"><span className={'scoreBadge '+scoreCls(l.score)}>{l.score}</span><span className="scoreBar"><i style={{width:Math.min(100,Math.max(0,l.score))+'%'}}/></span></td>
+   <td data-label="Status"><span className={'pill st-'+l.status}>{l.status.replace('_',' ')}</span></td>
+   <td data-label="Reviewer">{l.reviewer||<span className="muted">Unassigned</span>}</td>
+   <td className="chev" aria-hidden="true">›</td></tr>)}</tbody></table></div>
+  {pages>1&&<div className="pager"><button className="btn ghost small" disabled={cur<=1} onClick={()=>setPage(cur-1)}>← Prev</button>
+   <span className="muted">Showing {(cur-1)*perPage+1}–{Math.min(leads.length,cur*perPage)} of {leads.length}</span>
+   <button className="btn ghost small" disabled={cur>=pages} onClick={()=>setPage(cur+1)}>Next →</button></div>}
+ </div>
+ {selected&&<div className="panel detail">
+  <div className="detailHead"><span className="coAvatar big">{initials(selected.company)}</span>
+   <div className="detailTitle"><h2>{selected.company}</h2><p className="muted">{selected.service||'Service not set'}{selected.country?' • '+selected.country:''}</p></div>
+   <span className={'pill st-'+selected.status}>{selected.status.replace('_',' ')}</span></div>
+  <div className="metaGrid">
+   <div><small>Score</small><b>{selected.score} / 100</b></div>
+   <div><small>Source</small><b>{selected.source||'—'}</b></div>
+   <div><small>Website</small>{selected.website?<a href={selected.website.startsWith('http')?selected.website:'https://'+selected.website} target="_blank" rel="noreferrer">{selected.website.replace(/^https?:\/\//,'')}</a>:<b>—</b>}</div>
+   <div><small>Contact</small><b className="wrap">{selected.contact||'—'}</b></div>
+   <div className="span2"><small>Added by</small><b>{selected.addedBy}</b></div>
+  </div>
+  {selected.pain&&<div className="painBox"><b>⚠ Pain evidence</b><p>{selected.pain}</p></div>}
   <label>Assign reviewer</label><select value={selected.reviewer||''} onChange={e=>update(selected.id,{reviewer:e.target.value,status:'assigned'})}><option value="">Select team member</option><option>Saqib</option><option>Komal</option><option>Mehboob</option></select>
   <label>Draft subject</label><input value={selected.draftSubject||''} onChange={e=>editDraft(selected.id,{draftSubject:e.target.value})} placeholder="Email subject"/>
   <label>Draft <span className="saveState">{saveState}</span></label><textarea rows={9} value={selected.draft||''} onChange={e=>editDraft(selected.id,{draft:e.target.value})} placeholder="Personalized draft… auto-saves to database"/>
   <label>Sender account</label><select value={sender} onChange={e=>setSender(e.target.value)}><option>mehboob@matigtechnologix.online</option><option>Saqib Zoho account</option><option>Komal Zoho account</option><option>Future Google account</option></select>
-  <div className="row"><button className="btn ghost" onClick={()=>setCount(0)}>Edit / Cancel</button>
+  <div className="row detailActions"><button className="btn ghost" onClick={()=>setCount(0)}>Edit / Cancel</button>
   {selected.status!=='approved'?<button className="btn" onClick={()=>setCount(count?0:5)}>{count?`Confirm approve in ${count}s — tap to cancel`:'Approve'}</button>
   :<button className="btn" onClick={async()=>{try{const j=await api('/api/send',{method:'POST',body:JSON.stringify({leadId:selected.id,sender})});setNotice(j.testMode?`Test sent only to ${j.to}`:'Sent')}catch(e:any){setError(e.message)}}}>Send via Zoho</button>}</div>
   <p className="muted">Send unlocks only after approval. Until DKIM + exact go, send is test-only to Mehboob inbox. Draft auto-saves — refresh will not remove it.</p></div>}
