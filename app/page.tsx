@@ -13,16 +13,17 @@ export default function Home(){
  const [sender,setSender]=useState('mehboob@matigtechnologix.online');const [count,setCount]=useState(0);const [countAll,setCountAll]=useState(0);
  const [error,setError]=useState('');const [notice,setNotice]=useState('');const [query,setQuery]=useState('');const [activity,setActivity]=useState<any[]>([]);
  const [feedback,setFeedback]=useState<any[]>([]);const [saveState,setSaveState]=useState('');const [busy,setBusy]=useState(false);const [showPw,setShowPw]=useState(false);
- const [preview,setPreview]=useState(false);const [fStatus,setFStatus]=useState('all');const [fService,setFService]=useState('all');const [fScore,setFScore]=useState(0);const [sortBy,setSortBy]=useState('score');const [page,setPage]=useState(1);
+ const [preview,setPreview]=useState(false);const [navOpen,setNavOpen]=useState(true);const [fStatus,setFStatus]=useState('all');const [fService,setFService]=useState('all');const [fScore,setFScore]=useState(0);const [sortBy,setSortBy]=useState('score');const [page,setPage]=useState(1);
  const saveTimer=useRef<any>(null);const pendingSave=useRef<any>(null);
  // Restore UI position (section / search / selected lead) after refresh.
  useEffect(()=>{try{const u=JSON.parse(localStorage.getItem(UI_KEY)||'{}');
    if(u.section&&sections.includes(u.section))setSection(u.section);
    if(u.query)setQuery(u.query); if(u.sender)setSender(u.sender);
    if(u.fStatus)setFStatus(u.fStatus); if(u.fService)setFService(u.fService); if(u.fScore)setFScore(u.fScore); if(u.sortBy)setSortBy(u.sortBy);
+   if(typeof u.navOpen==='boolean')setNavOpen(u.navOpen);
  }catch{}},[]);
  useEffect(()=>{try{const u=JSON.parse(localStorage.getItem(UI_KEY)||'{}');
-   localStorage.setItem(UI_KEY,JSON.stringify({...u,section,query,sender,fStatus,fService,fScore,sortBy,selectedId:selected?.id||u.selectedId||''}))}catch{}},[section,query,sender,selected,fStatus,fService,fScore,sortBy]);
+   localStorage.setItem(UI_KEY,JSON.stringify({...u,section,query,sender,fStatus,fService,fScore,sortBy,navOpen,selectedId:selected?.id||u.selectedId||''}))}catch{}},[section,query,sender,selected,fStatus,fService,fScore,sortBy,navOpen]);
  useEffect(()=>{setPage(1)},[query,fStatus,fService,fScore,sortBy,section]);
  async function api(path:string,opts:any={}){const r=await fetch(path,{...opts,headers:{'content-type':'application/json',authorization:`Bearer ${tokenRef.current}`,...(opts.headers||{})}});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Request failed '+r.status));return j}
  async function load(tok:string){const r=await fetch('/api/leads',{headers:{authorization:`Bearer ${tok}`},cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'Load failed');
@@ -129,12 +130,17 @@ export default function Home(){
      <p className="muted center">Private tool. Team profiles are created by Admin. No public access.</p>
    </form></main>;
  return <div className="app">
- <header className="topNav">
-  <div className="brandBlock"><img className="logoImg" src="/logo.svg" alt="MATIG LeadManager"/><span className="credit">{OWNER_CREDIT}</span></div>
-  <nav className="nav" aria-label="LeadManager sections">{sections.map(s=><button key={s} className={section===s?'on':''} onClick={()=>{setSection(s);setPreview(false)}}><span className="navIcon">{icons[s]}</span>{s}
-    {s==='Approval Queue'&&stats.waiting>0&&<span className="badge">{stats.waiting}</span>}</button>)}</nav>
+ <header className={'topNav'+(navOpen?'':' navCollapsed')}>
+  <div className="brandBlock">
+   <button type="button" className="navToggle" onClick={()=>setNavOpen(!navOpen)} aria-expanded={navOpen} aria-controls="featuresNav"
+    aria-label={navOpen?'Hide features menu':'Show features menu'} title={navOpen?'Hide features':'Show features'}>
+    <span aria-hidden="true">{navOpen?'×':'☰'}</span><span className="navToggleText">{navOpen?'Hide':'Features'}</span>
+   </button>
+   <img className="logoImg" src="/logo.svg" alt="MATIG LeadManager"/><span className="credit">{OWNER_CREDIT}</span></div>
+  {navOpen&&<nav id="featuresNav" className="nav" aria-label="LeadManager sections">{sections.map(s=><button key={s} className={section===s?'on':''} onClick={()=>{setSection(s);setPreview(false)}}><span className="navIcon">{icons[s]}</span>{s}
+    {s==='Approval Queue'&&stats.waiting>0&&<span className="badge">{stats.waiting}</span>}</button>)}</nav>}
   <div className="topTools">
-   <div className="globalSearch"><span aria-hidden="true">⌕</span><input value={query} placeholder="Search leads, companies…" aria-label="Search leads" onChange={e=>{setQuery(e.target.value);setPreview(false);if(!['Dashboard','Leads','Approval Queue'].includes(section))setSection('Leads')}}/></div>
+   <div className="globalSearch"><span aria-hidden="true">⌕</span><input value={query} placeholder="Search leads, companies…" aria-label="Search leads" onChange={e=>{setQuery(e.target.value);setPreview(false);if(!['Leads','Approval Queue'].includes(section))setSection('Leads')}}/></div>
    {(section==='Leads'||section==='Add Lead')&&<button className="btn addLeadBtn" onClick={()=>setSection('Add Lead')}>+ Add Lead</button>}
    <div className="userChip">{profile.avatar_url?<img className="avatar avatarImg" src={profile.avatar_url} alt="Profile picture"/>:<span className="avatar">{(profile.full_name||profile.email||'M').slice(0,1).toUpperCase()}</span>}
    <span><b>{profile.full_name||'Team member'}</b><small>{profile.title?profile.title+' • ':''}{profile.role.replace('_',' ')}</small></span></div>
@@ -145,12 +151,32 @@ export default function Home(){
 {section==='Approval Queue'&&stats.waiting>0&&<button className="btn" onClick={()=>setCountAll(5)}>{countAll?`Approve all in ${countAll}s — tap again to cancel`:`Approve All (${stats.waiting})`}</button>}</div>}
   {error&&<p className="error">{error} <button className="linkBtn" onClick={()=>setError('')}>dismiss</button></p>}
   {notice&&<p className="notice">{notice} <button className="linkBtn" onClick={()=>setNotice('')}>dismiss</button></p>}
-  {(section==='Dashboard'||section==='Leads'||section==='Approval Queue')&&<>
-   {section==='Dashboard'&&<div className="cards">
-   <div className="card stat"><div className="num">{stats.total}</div><div className="muted">Total leads in database</div><span className="statIcon">◎</span></div>
-   <div className="card stat"><div className="num">{stats.waiting}</div><div className="muted">Drafts waiting approval</div><span className="statIcon">✎</span></div>
-   <div className="card stat"><div className="num">{stats.approved}</div><div className="muted">Approved, ready to send</div><span className="statIcon">✓</span></div>
-   <div className="card stat"><div className="num">{stats.replies}</div><div className="muted">Replies</div><span className="statIcon">✉</span></div></div>}
+  {section==='Dashboard'&&<div className="dashboardClean">
+   <div className="cards">
+   <button type="button" className="card stat statBtn" onClick={()=>setSection('Leads')}><div className="num">{stats.total}</div><div className="muted">Total leads in database</div><span className="statIcon">◎</span></button>
+   <button type="button" className="card stat statBtn" onClick={()=>setSection('Approval Queue')}><div className="num">{stats.waiting}</div><div className="muted">Drafts waiting approval</div><span className="statIcon">✎</span></button>
+   <button type="button" className="card stat statBtn" onClick={()=>{setFStatus('approved');setSection('Leads')}}><div className="num">{stats.approved}</div><div className="muted">Approved, ready to send</div><span className="statIcon">✓</span></button>
+   <button type="button" className="card stat statBtn" onClick={()=>setSection('Sent / Replies')}><div className="num">{stats.replies}</div><div className="muted">Replies</div><span className="statIcon">✉</span></button></div>
+   <div className="dashGrid">
+    <section className="panel dashPanel"><div className="dashHead"><div><p className="eyebrow">Pipeline</p><h2>Lead stages</h2></div><button className="btn ghost small" onClick={()=>setSection('Leads')}>View all leads</button></div>
+     <div className="pipelineList">{['new','researched','draft_ready','assigned','approved','sent','replied','meeting','client','declined'].map(st=>{const n=leads.filter(l=>l.status===st).length;return <button type="button" key={st} className="pipelineRow" onClick={()=>{setFStatus(st);setSection('Leads')}}>
+      <span className={'pill st-'+st}>{st.replace('_',' ')}</span><span className="pipelineBar"><em style={{width:(stats.total?Math.max(2,Math.round(n/stats.total*100)):0)+'%'}}/></span><b>{n}</b></button>})}</div>
+    </section>
+    <section className="panel dashPanel"><div className="dashHead"><div><p className="eyebrow">Priority</p><h2>Top leads</h2></div><button className="btn ghost small" onClick={()=>setSection('Approval Queue')}>Approvals{stats.waiting?` (${stats.waiting})`:''}</button></div>
+     <div className="topLeadList">{[...leads].sort((a,b)=>b.score-a.score).slice(0,5).map(l=><button type="button" key={l.id} className="topLead" onClick={()=>{setSelected(l);setSection('Leads');setPreview(true)}}>
+      <span className="topLeadAvatar">{l.company.slice(0,1).toUpperCase()}</span><span className="topLeadMain"><b>{l.company}</b><small>{[l.service,l.country].filter(Boolean).join(' • ')||'Lead'}</small></span>
+      <span className={'pill st-'+l.status}>{l.status.replace('_',' ')}</span><b className="topLeadScore">{l.score}</b></button>)}
+      {leads.length===0&&<p className="muted">No leads yet. Add the first lead to start.</p>}</div>
+     <div className="quickActions">
+      <button className="btn" onClick={()=>setSection('Add Lead')}>+ Add Lead</button>
+      <button className="btn ghost" onClick={()=>setSection('Meetings')}>Meetings</button>
+      <button className="btn ghost" onClick={()=>setSection('Follow-ups')}>Follow-ups</button>
+      <button className="btn ghost" onClick={async()=>{try{await load(tokenRef.current);setNotice('Reloaded latest data from database.')}catch(e:any){setError(e.message)}}}>↻ Refresh</button>
+     </div>
+    </section>
+   </div>
+  </div>}
+  {(section==='Leads'||section==='Approval Queue')&&<>
    {!preview&&<div className="filterBar">
     <div className="searchBox"><span aria-hidden="true">⌕</span><input placeholder="Search company, contact, website, pain…" value={query} onChange={e=>setQuery(e.target.value)} aria-label="Search leads"/>{query&&<button className="clearX" onClick={()=>setQuery('')} aria-label="Clear search">×</button>}</div>
     <select value={fStatus} onChange={e=>setFStatus(e.target.value)} aria-label="Filter by status"><option value="all">All statuses</option>{['new','researched','draft_ready','assigned','approved','sent','replied','meeting','client','declined'].map(x=><option key={x} value={x}>{x.replace('_',' ')}</option>)}</select>
