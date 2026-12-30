@@ -33,7 +33,6 @@ export default function Home(){
    <p className="muted">Private tool. Owner login first; team profiles are created by Admin. No public access.</p></form></main>;
  return <div className="app"><aside className="side"><div className="logo">MATIG Leads</div><div className="credit">{OWNER_CREDIT}<br/>{profile.email} • {profile.role}</div>
   <nav className="nav">{sections.map(s=><button key={s} className={section===s?'on':''} onClick={()=>setSection(s)}>{s}</button>)}</nav>
-  <p className="muted">Overnight research 12am–8am PKT. Approvals after 8am.</p>
   <button className="btn ghost" onClick={async()=>{await sb?.auth.signOut();location.reload()}}>Sign Out</button></aside>
  <main className="main"><div className="top"><div><h1>{section}</h1><p className="muted">Goal: at least 1 paying ongoing client, $500+/month target.</p></div>
   <button className="btn" onClick={()=>setSection('Add Lead')}>+ Add Lead</button></div>
