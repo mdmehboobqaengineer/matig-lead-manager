@@ -289,3 +289,33 @@ a.heroChip:hover{background:rgba(255,255,255,.22)}
  .crmTopBar .pill{margin-left:0}
  .tableHead{align-items:flex-start;flex-direction:column}
 }
+/* ---------- Full-page shell: dark sidebar, top header, stat cards ---------- */
+body{background:linear-gradient(180deg,#f4f8f9,#e9f1f3)}
+.side{background:radial-gradient(420px 260px at 0% -5%,rgba(20,184,166,.35),transparent 60%),linear-gradient(180deg,#0b2239,#081a2c);border-right:0;color:#e2e8f0;padding:24px 18px}
+.side .logoImg{background:#fff;border-radius:16px;padding:12px 14px;max-width:228px}
+.side .credit{color:#8fb3c7}
+.side .userChip{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14);color:#fff}
+.side .userChip small{color:#9fc0d2}
+.side .nav button{color:#cbd5e1}
+.side .nav button:hover{background:rgba(255,255,255,.08);color:#fff}
+.side .nav button.on{background:linear-gradient(90deg,#0f766e,#14b8a6);color:#fff;box-shadow:0 10px 22px rgba(15,118,110,.4)}
+.side .nav button.on .navIcon{color:#fff}
+.side .navIcon{color:#2dd4bf}
+.side .signOut{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.2);color:#e2e8f0}
+.main{padding:0 34px 40px}
+.top{position:sticky;top:0;z-index:20;margin:0 -34px 22px;padding:20px 34px 16px;background:rgba(244,248,249,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);align-items:center}
+.top h1{font-size:28px}
+.top .muted{margin:2px 0 0}
+.cards{gap:16px;margin-bottom:4px}
+.card.stat{position:relative;overflow:hidden;border:0;border-radius:20px;padding:22px 24px;color:#fff;
+ background:radial-gradient(300px 160px at 100% -30%,rgba(45,212,191,.5),transparent 60%),linear-gradient(130deg,#0b2239,#0f766e)}
+.card.stat .num{color:#fff;font-size:40px}
+.card.stat .muted{color:#bfe6dd;font-weight:650}
+.statIcon{position:absolute;right:18px;top:16px;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);font-size:19px}
+.crmStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.crmStat{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 20px;box-shadow:var(--shadow);min-width:0}
+.crmStat b{display:block;font-size:19px;color:var(--navy);text-transform:capitalize;overflow-wrap:anywhere}
+.crmStat small{color:var(--muted);font-size:12px;font-weight:750;letter-spacing:.05em;text-transform:uppercase}
+.crmStatIcon{flex:0 0 auto;width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(135deg,var(--mint),#e0fdf7);color:var(--teal);font-size:20px;font-weight:900}
+@media(max-width:1100px){.crmStats{grid-template-columns:repeat(2,minmax(0,1fr))}.main{padding:0 22px 34px}.top{margin:0 -22px 18px;padding:18px 22px 14px}}
+@media(max-width:760px){.crmStats{grid-template-columns:1fr 1fr;gap:10px}.crmStat{padding:14px}.crmStat b{font-size:16px}.main{padding:0 16px 30px}.top{margin:0 -16px 16px;padding:16px 16px 12px}.side .logoImg{max-width:210px}}

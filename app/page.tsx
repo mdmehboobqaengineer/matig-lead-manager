@@ -143,10 +143,10 @@ export default function Home(){
   {notice&&<p className="notice">{notice} <button className="linkBtn" onClick={()=>setNotice('')}>dismiss</button></p>}
   {(section==='Dashboard'||section==='Leads'||section==='Approval Queue')&&<>
    {section==='Dashboard'&&<div className="cards">
-   <div className="card stat"><div className="num">{stats.total}</div><div className="muted">Total leads in database</div></div>
-   <div className="card stat"><div className="num">{stats.waiting}</div><div className="muted">Drafts waiting approval</div></div>
-   <div className="card stat"><div className="num">{stats.approved}</div><div className="muted">Approved, ready to send</div></div>
-   <div className="card stat"><div className="num">{stats.replies}</div><div className="muted">Replies</div></div></div>}
+   <div className="card stat"><div className="num">{stats.total}</div><div className="muted">Total leads in database</div><span className="statIcon">◎</span></div>
+   <div className="card stat"><div className="num">{stats.waiting}</div><div className="muted">Drafts waiting approval</div><span className="statIcon">✎</span></div>
+   <div className="card stat"><div className="num">{stats.approved}</div><div className="muted">Approved, ready to send</div><span className="statIcon">✓</span></div>
+   <div className="card stat"><div className="num">{stats.replies}</div><div className="muted">Replies</div><span className="statIcon">✉</span></div></div>}
    {!preview&&<div className="filterBar">
     <div className="searchBox"><span aria-hidden="true">⌕</span><input placeholder="Search company, contact, website, pain…" value={query} onChange={e=>setQuery(e.target.value)} aria-label="Search leads"/>{query&&<button className="clearX" onClick={()=>setQuery('')} aria-label="Clear search">×</button>}</div>
     <select value={fStatus} onChange={e=>setFStatus(e.target.value)} aria-label="Filter by status"><option value="all">All statuses</option>{['new','researched','draft_ready','assigned','approved','sent','replied','meeting','client','declined'].map(x=><option key={x} value={x}>{x.replace('_',' ')}</option>)}</select>
@@ -248,6 +248,12 @@ function LeadPanel({leads,selected,setSelected,preview,setPreview,update,editDra
     <span><b>{selected.score}</b><small>/ 100</small></span>
    </div>
   </header>
+  <div className="crmStats">
+   <div className="crmStat"><span className="crmStatIcon">◎</span><div><b>{selected.score}/100</b><small>Lead score</small></div></div>
+   <div className="crmStat"><span className="crmStatIcon">✓</span><div><b>{selected.status.replace('_',' ')}</b><small>Status</small></div></div>
+   <div className="crmStat"><span className="crmStatIcon">⚿</span><div><b>{selected.reviewer||'Unassigned'}</b><small>Reviewer</small></div></div>
+   <div className="crmStat"><span className="crmStatIcon">⬡</span><div><b>{selected.source||'—'}</b><small>Source</small></div></div>
+  </div>
   <div className="crmLayout">
    <div className="crmMain">
     {selected.pain&&<section className="crmCard painCard">
