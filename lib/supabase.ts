@@ -12,6 +12,19 @@ export function browserClient(url?:string,anonKey?:string):SupabaseClient|null{
   });
   return client;
 }
+// Server API client for a signed-in user: anon key + the user's own JWT.
+// Every query then runs under Row Level Security as that user, so login and
+// leads never need the service-role key in Cloudflare env.
+export function userClient(accessToken:string):SupabaseClient|null{
+  if(!supabaseAnonKey||!accessToken) return null;
+  return createClient(supabaseUrl,supabaseAnonKey,{
+    auth:{persistSession:false,autoRefreshToken:false},
+    global:{headers:{Authorization:`Bearer ${accessToken}`}}
+  });
+}
+// Optional, only for future guarded admin operations (e.g. provisioning team
+// logins). Nothing in login/leads/meetings/send requires it; when it is not
+// configured those admin ops must refuse, never fall back to open access.
 export function serviceClient():SupabaseClient|null{
   const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!key) return null;

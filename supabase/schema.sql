@@ -32,17 +32,28 @@ create or replace function public.is_owner_secret() returns boolean language sql
 drop policy if exists "team read leads" on leads;
 drop policy if exists "team write leads" on leads;
 drop policy if exists "owner secret activity" on activity_logs;
+drop policy if exists "team leads" on leads;
 create policy "team leads" on leads for all to authenticated using(public.is_team()) with check(public.is_team());
+drop policy if exists "team drafts" on drafts;
 create policy "team drafts" on drafts for all to authenticated using(public.is_team()) with check(public.is_team());
+drop policy if exists "team messages" on messages;
 create policy "team messages" on messages for all to authenticated using(public.is_team()) with check(public.is_team());
+drop policy if exists "team followups" on followups;
 create policy "team followups" on followups for all to authenticated using(public.is_team()) with check(public.is_team());
+drop policy if exists "team meetings" on meetings;
 create policy "team meetings" on meetings for all to authenticated using(public.is_team()) with check(public.is_team());
+drop policy if exists "team feedback" on feedback;
 create policy "team feedback" on feedback for all to authenticated using(public.is_team()) with check(public.is_team());
+drop policy if exists "team integrations read" on integrations;
 create policy "team integrations read" on integrations for select to authenticated using(public.is_team());
+drop policy if exists "team email accounts read" on email_accounts;
 create policy "team email accounts read" on email_accounts for select to authenticated using(public.is_team());
+drop policy if exists "own profile read" on profiles;
 create policy "own profile read" on profiles for select to authenticated using(id=auth.uid() or public.is_owner_secret());
 -- Secret tracking: ONLY owner_secret can read. Team can insert own heartbeat, cannot read any.
+drop policy if exists "activity insert own" on activity_logs;
 create policy "activity insert own" on activity_logs for insert to authenticated with check(profile_id=auth.uid());
+drop policy if exists "activity owner read" on activity_logs;
 create policy "activity owner read" on activity_logs for select to authenticated using(public.is_owner_secret());
 insert into integrations(provider) values('zoho'),('google'),('linkedin'),('facebook'),('instagram'),('website'),('hunter'),('apollo'),('sheets'),('google_calendar'),('zoom'),('teams') on conflict(provider) do nothing;
 insert into email_accounts(provider,email) values('zoho','mehboob@matigtechnologix.online') on conflict(email) do nothing;

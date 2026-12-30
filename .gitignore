@@ -11,3 +11,5 @@ out/
 .dev.vars
 *.local
 leads-import*.json
+
+tsconfig.tsbuildinfo
