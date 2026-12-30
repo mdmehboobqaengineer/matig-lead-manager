@@ -162,3 +162,5 @@ end $$;
 drop trigger if exists guard_profile_fields on profiles;
 create trigger guard_profile_fields before update on profiles
   for each row execute function public.guard_profile_fields();
+
+-- Owner access tracking: see supabase/migrations/20261230_access_alerts.sql

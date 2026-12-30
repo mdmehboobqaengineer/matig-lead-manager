@@ -59,3 +59,6 @@ service-role key is configured), and all of them show in the Assign reviewer
 dropdown. Requires the one-time team migration above (team can read profiles;
 Admin can insert/update them; secret-owner can never be granted in the tool).
 Save feedback in the UI is a small auto-clearing "Saved ✓" indicator only.
+
+## Owner access tracking
+Run `supabase/migrations/20261230_access_alerts.sql` once. The tool then records opens, login attempts/results, restored sessions, sections viewed and leads opened with approximate IP city/country and device/browser. Full details are visible only to the secret owner in Team & Permissions > Owner Activity. No alerts are sent; Mehboob asks Javira when he wants the report. If the CEO uses Mehboob's login, activity shows Mehboob's profile, so time/device/location are the only clues separating their sessions.

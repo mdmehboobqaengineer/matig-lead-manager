@@ -14,7 +14,8 @@ export default function Home(){
  const [error,setError]=useState('');const [team,setTeam]=useState<any[]>([]);const [query,setQuery]=useState('');const [activity,setActivity]=useState<any[]>([]);
  const [feedback,setFeedback]=useState<any[]>([]);const [saveState,setSaveState]=useState('');const [busy,setBusy]=useState(false);const [showPw,setShowPw]=useState(false);
  const [preview,setPreview]=useState(false);const [navOpen,setNavOpen]=useState(true);const [fStatus,setFStatus]=useState('all');const [fService,setFService]=useState('all');const [fScore,setFScore]=useState(0);const [sortBy,setSortBy]=useState('score');const [page,setPage]=useState(1);
- const saveTimer=useRef<any>(null);const pendingSave=useRef<any>(null);const savedTimer=useRef<any>(null);
+ const saveTimer=useRef<any>(null);const pendingSave=useRef<any>(null);const savedTimer=useRef<any>(null);const lastSectionRef=useRef('');const lastLeadRef=useRef('');
+ function accessEvent(event:string,extra:any={},tok=''){try{fetch('/api/access-event',{method:'POST',keepalive:true,headers:{'content-type':'application/json',...((tok||tokenRef.current)?{authorization:`Bearer ${tok||tokenRef.current}`}:{})},body:JSON.stringify({event,path:location.pathname,language:navigator.language,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,screen:`${screen.width}x${screen.height}`,...extra})}).catch(()=>{})}catch{}}
  // Subtle saved indicator only (small text, auto-clears) — no toast banners.
  function markSaved(label='Saved ✓'){setSaveState(label);if(savedTimer.current)clearTimeout(savedTimer.current);savedTimer.current=setTimeout(()=>setSaveState(''),2500)}
  // Restore UI position (section / search / selected lead) after refresh.
@@ -43,7 +44,7 @@ export default function Home(){
      setSb(client);
      const {data}=await client.auth.getSession();
      const t=data.session?.access_token||'';
-     if(t){tokenRef.current=t;setToken(t);try{await load(t)}catch(e:any){setError(e.message)}}
+     if(t){tokenRef.current=t;setToken(t);try{await load(t);if(!sessionStorage.getItem('matig-session-open')){sessionStorage.setItem('matig-session-open','1');accessEvent('session_open',{},t)}}catch(e:any){setError(e.message)}}else if(!sessionStorage.getItem('matig-app-open')){sessionStorage.setItem('matig-app-open','1');accessEvent('app_open')}
      client.auth.onAuthStateChange(async(_e:any,session:any)=>{
        const nt=session?.access_token||'';
        if(nt&&nt!==tokenRef.current){tokenRef.current=nt;setToken(nt);try{await load(nt)}catch{}}
@@ -52,6 +53,8 @@ export default function Home(){
    }catch(e:any){setError(e.message)}
    setBooting(false);
  })()},[]);
+ useEffect(()=>{if(!token||!profile||lastSectionRef.current===section)return;lastSectionRef.current=section;accessEvent('section_view',{section})},[token,profile,section]);
+ useEffect(()=>{if(!token||!profile||!preview||!selected||lastLeadRef.current===selected.id)return;lastLeadRef.current=selected.id;accessEvent('lead_view',{section,leadId:selected.id,leadCompany:selected.company})},[token,profile,preview,selected,section]);
  useEffect(()=>{if(!token)return;let active=0,idle=0,last=Date.now();const mark=()=>{last=Date.now()};window.addEventListener('mousemove',mark);window.addEventListener('keydown',mark);
   const t=setInterval(()=>{if(Date.now()-last<60000)active+=30;else idle+=30;api('/api/leads',{method:'POST',body:JSON.stringify({type:'heartbeat',activeSeconds:active,idleSeconds:idle})}).catch(()=>{});active=0;idle=0},30000);
   return()=>{clearInterval(t);window.removeEventListener('mousemove',mark);window.removeEventListener('keydown',mark)}},[token]);
@@ -84,13 +87,13 @@ export default function Home(){
  }
  async function login(e:any){e.preventDefault();setError('');setBusy(true);
    if(!sb){setError('Login is not configured yet. Add NEXT_PUBLIC_SUPABASE_ANON_KEY in Cloudflare env, then refresh.');setBusy(false);return}
-   const f=new FormData(e.target);const email=String(f.get('email')).trim();
+   const f=new FormData(e.target);const email=String(f.get('email')).trim();accessEvent('login_attempt',{email});
    const{data,error}=await sb.auth.signInWithPassword({email,password:String(f.get('password'))});
    setBusy(false);
-   if(error){setError(error.message);return}
+   if(error){accessEvent('login_failed',{email});setError(error.message);return}
    try{localStorage.setItem('matig-leadmanager-email',email)}catch{}
    const t=data.session?.access_token||'';tokenRef.current=t;setToken(t);
-   try{await load(t)}catch(err:any){setError(err.message)}}
+   try{await load(t);sessionStorage.setItem('matig-session-open','1');accessEvent('login_success',{email},t)}catch(err:any){setError(err.message)}}
  async function addLead(e:any){e.preventDefault();const f=new FormData(e.target);setBusy(true);
    try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'create',company:f.get('company'),website:f.get('website'),country:f.get('country'),service:f.get('service'),pain:f.get('pain'),contact:f.get('contact')})});
    const lead=mapLead(j.lead,[]);setLeads([lead,...leads]);setSelected(lead);setSection('Leads');markSaved()}catch(err:any){setError(err.message)}setBusy(false)}
@@ -274,7 +277,7 @@ function Team({api,profile,team,setTeam,markSaved,setError,activity,setActivity}
   :<div className="panel"><h2>Create team user</h2><p className="muted">Only Admin can create team users and change permissions.</p></div>}
   {profile.is_owner_secret&&<div className="panel"><h3>Owner Activity</h3>
    <button className="btn ghost" onClick={async()=>{try{const j=await api('/api/activity');setActivity(j.activity)}catch(e:any){setError(e.message)}}}>Load Activity Report</button>
-   {activity.slice(0,50).map((a:any)=><p key={a.id} className="muted">{new Date(a.created_at).toLocaleString()} • {a.profiles?.email||a.profile_id} • {a.action} • active {a.active_seconds}s idle {a.idle_seconds}s</p>)}
+   {activity.slice(0,100).map((a:any)=>{const m=a.metadata||{};const who=m.profile_name||a.profiles?.full_name||m.profile_email||a.profiles?.email||m.email_attempted||'Unknown visitor';const where=[m.city,m.region,m.country].filter(Boolean).join(', ');const detail=m.lead_company?('Lead: '+m.lead_company):m.section?('Section: '+m.section):'';return <p key={a.id} className="muted">{new Date(a.created_at).toLocaleString()} • {who} • {String(a.action||'').replaceAll('_',' ')}{detail?' • '+detail:''}{where?' • '+where:''}{m.device?' • '+m.device+' / '+m.browser+' / '+m.os:''}{a.action==='heartbeat'?' • active '+a.active_seconds+'s idle '+a.idle_seconds+'s':''}</p>})}
   </div>}
  </div>
 }
