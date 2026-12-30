@@ -501,3 +501,89 @@ input,select,textarea{border-color:rgba(15,118,110,.22);background:rgba(255,255,
 @media(max-width:980px){.dashGrid{grid-template-columns:1fr}}
 @media(max-width:900px){.topNav.navCollapsed{grid-template-columns:1fr;grid-template-areas:"brand" "tools"}.topNav.navCollapsed .topTools{justify-self:stretch}}
 @media(max-width:560px){.navToggleText{display:none}.navToggle{padding:0 11px}.dashPanel{padding:20px}.pipelineRow{grid-template-columns:112px minmax(0,1fr) 36px;gap:10px}.topLead .pill{display:none}}
+/* Compact fit: smaller text/cards, no right-side clipping */
+html,body{max-width:100%;overflow-x:clip}
+body{font-size:14px}
+.app,.main,.topNav,.leadsGrid,.leadTableWrap,.dashboardClean,.dashGrid{min-width:0;max-width:100%}
+.topNav{gap:10px;padding:8px 16px}
+.brandBlock{gap:8px}.brandBlock .logoImg{width:142px;max-width:142px}.brandBlock .credit{display:none}
+.navToggle{min-height:36px;padding:0 10px;font-size:13px;border-radius:11px}
+.topNav .nav{gap:1px;padding:2px;min-width:0}
+.topNav .nav button{padding:7px 8px;font-size:12.5px;border-radius:10px;gap:5px}
+.topNav .navIcon{font-size:12px}
+.topTools{gap:7px;min-width:0}
+.globalSearch{width:180px;flex-basis:180px}
+.globalSearch input,.addLeadBtn,.topNav .signOut{min-height:36px;font-size:13px}
+.globalSearch input{padding:8px 10px 8px 34px;border-radius:11px}
+.topNav .userChip{padding:4px 8px 4px 4px;border-radius:13px;min-width:0}
+.topNav .avatar{width:32px;height:32px}
+.topNav .userChip b{font-size:12.5px;max-width:130px;overflow:hidden;text-overflow:ellipsis}
+.topNav .userChip small{display:none}
+.main{width:100%;max-width:1600px;padding:18px 20px 32px;margin:0 auto}
+.top{margin-bottom:12px}.top h1{font-size:26px;margin:2px 0}.eyebrow{font-size:10.5px}.muted{font-size:12.5px}
+.btn{min-height:36px;padding:0 14px;font-size:13px;border-radius:11px}
+.btn.small{min-height:31px;padding:0 10px;font-size:12px}
+input,select,textarea{padding:8px 10px;border-radius:10px;font-size:13px}
+.cards{gap:10px}.card,.panel{padding:16px;border-radius:16px}
+.card.stat{padding:16px 18px;border-radius:17px}.card.stat .num{font-size:30px;line-height:1.05}
+.statIcon{right:13px;top:12px;width:34px;height:34px;border-radius:11px;font-size:16px}
+.dashboardClean{gap:14px}.dashGrid{gap:14px}.dashPanel{padding:18px;border-radius:18px}
+.dashHead{margin-bottom:12px}.dashHead h2{font-size:20px}
+.pipelineList{gap:4px}.pipelineRow{padding:6px 8px;grid-template-columns:118px minmax(0,1fr) 38px;gap:10px}
+.topLeadList{gap:7px}.topLead{padding:9px 11px;gap:10px;border-radius:14px}
+.topLeadAvatar{width:36px;height:36px;flex-basis:36px;border-radius:11px}
+.quickActions{margin-top:14px;gap:7px}
+.filterBar{gap:7px;margin:10px 0 2px;padding:9px;border-radius:15px}
+.filterBar select,.searchBox input{min-height:36px;font-size:13px}
+.searchBox{flex:1 1 220px;min-width:0}.searchBox input{padding-left:34px}
+.leadsGrid{margin-top:10px}.leadTableWrap{border-radius:18px;overflow:hidden}
+.tableHead{padding:14px 16px 10px;gap:10px;flex-wrap:wrap;align-items:center}
+.tableHead h2{font-size:20px}.headChips{gap:6px}.headChip{padding:4px 9px;font-size:11.5px}.headChip b{font-size:12.5px}
+.tableScroll{overflow-x:hidden;overflow-y:auto;width:100%}
+.leadTable{table-layout:fixed;width:100%;font-size:13px}
+.leadTable th{padding:8px 10px;font-size:10.5px}
+.leadTable td{padding:9px 10px;overflow-wrap:anywhere;min-width:0}
+.leadTable th:nth-child(1),.leadTable td:nth-child(1){width:27%}
+.leadTable th:nth-child(2),.leadTable td:nth-child(2){width:23%}
+.leadTable th:nth-child(3),.leadTable td:nth-child(3){width:11%}
+.leadTable th:nth-child(4),.leadTable td:nth-child(4){width:9%}
+.leadTable th:nth-child(5),.leadTable td:nth-child(5){width:12%}
+.leadTable th:nth-child(6),.leadTable td:nth-child(6){width:11%}
+.leadTable th:nth-child(7),.leadTable td:nth-child(7){width:7%}
+.companyCell{gap:8px;min-width:0}.companyCell>span{min-width:0}
+.companyCell b{font-size:13.5px;overflow-wrap:anywhere}
+.companyCell small{font-size:11px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.coAvatar{width:34px;height:34px;border-radius:11px;font-size:12px}
+.scoreBadge{min-width:32px;padding:2px 7px;font-size:11.5px}.scoreBar{width:42px;margin-top:4px}
+.pill{padding:3px 8px;font-size:11px;margin:1px;max-width:100%;overflow-wrap:anywhere}
+.leadTable td.chev{text-align:right;padding-right:12px;overflow:visible}
+.viewBtn{display:inline-flex;align-items:center;justify-content:center;padding:5px 9px;font-size:12px;white-space:nowrap}
+.pager{padding:10px 14px}
+.crmPreview{gap:12px}.crmHero{padding:24px 28px;border-radius:22px;gap:18px}
+.heroAvatar{width:76px;height:76px;border-radius:21px;font-size:28px}
+.crmHeroText h2{font-size:clamp(28px,3vw,38px)}.crmHeroSub{font-size:14px}
+.heroGlass{max-width:600px;border-radius:19px}.heroScore,.heroGlassCell{padding:15px}
+.heroGlass .scoreRing{width:64px;height:64px}.heroGlass .scoreRing>span{width:49px;height:49px}.heroGlass .scoreRing b{font-size:19px}
+.heroScore>div:last-child b{font-size:25px}.heroGlassCell b{font-size:16px}
+.crmGrid{gap:12px}.crmCard{padding:18px;border-radius:19px}.crmCardHead h3{font-size:16px}
+.painText{font-size:14px;line-height:1.65}.painQuote{padding:15px;border-radius:15px}
+.draftCard textarea,.composerCard textarea{font-size:14px;line-height:1.6;min-height:190px}
+@media(max-width:1100px){.main{padding:16px}.globalSearch{width:155px;flex-basis:155px}}
+@media(max-width:900px){
+ .leadTable thead{display:none}
+ .leadTable,.leadTable tbody,.leadTable tr,.leadTable td{display:block;width:100%!important}
+ .leadTable tbody tr{padding:8px 4px;border-bottom:1px solid var(--line)}
+ .leadTable td{border:0;padding:5px 12px;display:flex;justify-content:space-between;gap:14px;align-items:center;text-align:right}
+ .leadTable td::before{content:attr(data-label);color:var(--muted);font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;text-align:left}
+ .leadTable td:first-child::before{display:none}
+ .leadTable td:first-child{text-align:left}
+ .leadTable td.chev{display:flex;justify-content:flex-end;padding-right:12px}
+ .companyCell{width:100%}
+}
+@media(max-width:640px){
+ .topNav{padding:8px 10px}.brandBlock .logoImg{width:126px;max-width:126px}
+ .main{padding:14px 12px 28px}.top h1{font-size:23px}
+ .cards{grid-template-columns:1fr 1fr;gap:8px}.card.stat{padding:14px}.card.stat .num{font-size:26px}
+ .dashPanel{padding:15px}.pipelineRow{grid-template-columns:104px minmax(0,1fr) 32px}
+ .crmHero{padding:20px}.heroAvatar{width:60px;height:60px}
+}
