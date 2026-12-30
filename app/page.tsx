@@ -1,89 +1,197 @@
 'use client';
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {Lead,Profile,OWNER_CREDIT} from '../lib/types';
 import {browserClient} from '../lib/supabase';
 const sections=['Dashboard','Leads','Add Lead','Approval Queue','Sent / Replies','Follow-ups','Meetings','Team & Permissions','Integrations','Feedback / Bugs'];
+const icons:Record<string,string>={'Dashboard':'◈','Leads':'◎','Add Lead':'+','Approval Queue':'✓','Sent / Replies':'✉','Follow-ups':'↻','Meetings':'◷','Team & Permissions':'⚿','Integrations':'⬡','Feedback / Bugs':'⚑'};
 function mapLead(r:any,drafts:any[]):Lead{const d=drafts.find((x:any)=>x.lead_id===r.id);return{id:r.id,company:r.company,website:r.website||'',country:r.country||'',service:r.service||'',score:r.score||0,status:r.status,pain:r.pain_evidence||'',contact:r.contact||'',source:r.source||'',addedBy:r.added_by||OWNER_CREDIT,reviewer:r.reviewer_name||'',draft:d?.body||'',draftSubject:d?.subject||''}}
+const UI_KEY='matig-leadmanager-ui';
 export default function Home(){
- const sb=browserClient();
- const [token,setToken]=useState('');const [profile,setProfile]=useState<Profile|null>(null);
+ const [sb,setSb]=useState<any>(null);const [booting,setBooting]=useState(true);const [configured,setConfigured]=useState(true);
+ const [token,setToken]=useState('');const tokenRef=useRef('');const [profile,setProfile]=useState<Profile|null>(null);
  const [section,setSection]=useState('Dashboard');const [leads,setLeads]=useState<Lead[]>([]);const [selected,setSelected]=useState<Lead|null>(null);
- const [sender,setSender]=useState('mehboob@matigtechnologix.online');const [count,setCount]=useState(0);
+ const [sender,setSender]=useState('mehboob@matigtechnologix.online');const [count,setCount]=useState(0);const [countAll,setCountAll]=useState(0);
  const [error,setError]=useState('');const [notice,setNotice]=useState('');const [query,setQuery]=useState('');const [activity,setActivity]=useState<any[]>([]);
- async function api(path:string,opts:any={}){const r=await fetch(path,{...opts,headers:{'content-type':'application/json',authorization:`Bearer ${token}`,...(opts.headers||{})}});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Request failed '+r.status));return j}
- async function load(tok:string){const r=await fetch('/api/leads',{headers:{authorization:`Bearer ${tok}`}});const j=await r.json();if(!r.ok)throw new Error(j.error||'Load failed');const ls=(j.leads||[]).map((x:any)=>mapLead(x,j.drafts||[]));setLeads(ls);setSelected(ls[0]||null);setProfile(j.profile)}
- useEffect(()=>{if(!sb)return;sb.auth.getSession().then(async({data})=>{const t=data.session?.access_token||'';if(t){setToken(t);try{await load(t)}catch(e:any){setError(e.message)}}})},[]);
+ const [feedback,setFeedback]=useState<any[]>([]);const [saveState,setSaveState]=useState('');const [busy,setBusy]=useState(false);const [showPw,setShowPw]=useState(false);
+ const saveTimer=useRef<any>(null);const pendingSave=useRef<any>(null);
+ // Restore UI position (section / search / selected lead) after refresh.
+ useEffect(()=>{try{const u=JSON.parse(localStorage.getItem(UI_KEY)||'{}');
+   if(u.section&&sections.includes(u.section))setSection(u.section);
+   if(u.query)setQuery(u.query); if(u.sender)setSender(u.sender);
+ }catch{}},[]);
+ useEffect(()=>{try{const u=JSON.parse(localStorage.getItem(UI_KEY)||'{}');
+   localStorage.setItem(UI_KEY,JSON.stringify({...u,section,query,sender,selectedId:selected?.id||u.selectedId||''}))}catch{}},[section,query,sender,selected]);
+ async function api(path:string,opts:any={}){const r=await fetch(path,{...opts,headers:{'content-type':'application/json',authorization:`Bearer ${tokenRef.current}`,...(opts.headers||{})}});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Request failed '+r.status));return j}
+ async function load(tok:string){const r=await fetch('/api/leads',{headers:{authorization:`Bearer ${tok}`},cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'Load failed');
+   const ls=(j.leads||[]).map((x:any)=>mapLead(x,j.drafts||[]));setLeads(ls);setFeedback(j.feedback||[]);setProfile(j.profile);
+   let want='';try{want=JSON.parse(localStorage.getItem(UI_KEY)||'{}').selectedId||''}catch{}
+   setSelected((prev:any)=>ls.find((l:Lead)=>l.id===(prev?.id||want))||ls[0]||null)}
+ // Boot: get public Supabase config at runtime (Cloudflare env), then restore
+ // the saved session so a refresh keeps you signed in with data reloaded
+ // from the database — nothing lives only in page memory.
+ useEffect(()=>{(async()=>{
+   try{
+     const r=await fetch('/api/config',{cache:'no-store'});const c=await r.json().catch(()=>({}));
+     const client=browserClient(c.supabaseUrl,c.supabaseAnonKey);
+     if(!client){setConfigured(false);setBooting(false);return}
+     setSb(client);
+     const {data}=await client.auth.getSession();
+     const t=data.session?.access_token||'';
+     if(t){tokenRef.current=t;setToken(t);try{await load(t)}catch(e:any){setError(e.message)}}
+     client.auth.onAuthStateChange(async(_e:any,session:any)=>{
+       const nt=session?.access_token||'';
+       if(nt&&nt!==tokenRef.current){tokenRef.current=nt;setToken(nt);try{await load(nt)}catch{}}
+       if(!nt){tokenRef.current='';setToken('');setProfile(null)}
+     });
+   }catch(e:any){setError(e.message)}
+   setBooting(false);
+ })()},[]);
  useEffect(()=>{if(!token)return;let active=0,idle=0,last=Date.now();const mark=()=>{last=Date.now()};window.addEventListener('mousemove',mark);window.addEventListener('keydown',mark);
   const t=setInterval(()=>{if(Date.now()-last<60000)active+=30;else idle+=30;api('/api/leads',{method:'POST',body:JSON.stringify({type:'heartbeat',activeSeconds:active,idleSeconds:idle})}).catch(()=>{});active=0;idle=0},30000);
   return()=>{clearInterval(t);window.removeEventListener('mousemove',mark);window.removeEventListener('keydown',mark)}},[token]);
- useEffect(()=>{if(count<=0||!selected)return;const t=setTimeout(async()=>{if(count===1){await persist(selected.id,{status:'approved'});setNotice('Approved. Send unlocked (test to Mehboob inbox until DKIM + exact go).')}setCount(count-1)},1000);return()=>clearTimeout(t)},[count]);
- const stats=useMemo(()=>({total:leads.length,today:leads.filter(l=>l.status==='draft_ready').length,waiting:leads.filter(l=>['draft_ready','assigned'].includes(l.status)).length,replies:leads.filter(l=>l.status==='replied').length}),[leads]);
+ useEffect(()=>{if(count<=0||!selected)return;const t=setTimeout(async()=>{if(count===1){await persist(selected.id,{status:'approved',draft:selected.draft,draftSubject:selected.draftSubject});setNotice('Approved and saved. Send unlocked (test to Mehboob inbox until DKIM + exact go).')}setCount(count-1)},1000);return()=>clearTimeout(t)},[count]);
+ useEffect(()=>{if(countAll<=0)return;const t=setTimeout(async()=>{if(countAll===1){
+   const waiting=leads.filter(l=>['draft_ready','assigned'].includes(l.status));
+   for(const l of waiting){await persist(l.id,{status:'approved',draft:l.draft,draftSubject:l.draftSubject})}
+   setNotice(`Approved ${waiting.length} drafts and saved to database.`)}setCountAll(countAll-1)},1000);return()=>clearTimeout(t)},[countAll]);
+ const stats=useMemo(()=>({total:leads.length,waiting:leads.filter(l=>['draft_ready','assigned'].includes(l.status)).length,approved:leads.filter(l=>l.status==='approved').length,replies:leads.filter(l=>l.status==='replied').length}),[leads]);
  const filtered=leads.filter(l=>(l.company+' '+l.service+' '+l.country+' '+l.status).toLowerCase().includes(query.toLowerCase()));
  async function persist(id:string,p:Partial<Lead>){setLeads(ls=>ls.map(l=>l.id===id?{...l,...p}:l));setSelected(s=>s&&s.id===id?{...s,...p}:s);
-   try{await api('/api/leads',{method:'POST',body:JSON.stringify({type:'update',id,...p})})}catch(e:any){setError(e.message)}}
- async function login(e:any){e.preventDefault();setError('');if(!sb){setError('Supabase login not configured yet: add NEXT_PUBLIC_SUPABASE_ANON_KEY in Cloudflare env.');return}
-   const f=new FormData(e.target);const{data,error}=await sb.auth.signInWithPassword({email:String(f.get('email')),password:String(f.get('password'))});
-   if(error){setError(error.message);return}const t=data.session?.access_token||'';setToken(t);try{await load(t)}catch(err:any){setError(err.message)}}
- async function addLead(e:any){e.preventDefault();const f=new FormData(e.target);
+   setSaveState('Saving…');
+   try{await api('/api/leads',{method:'POST',body:JSON.stringify({type:'update',id,...p})});setSaveState('Saved to database ✓')}
+   catch(e:any){setSaveState('Save failed');setError(e.message);try{await load(tokenRef.current)}catch{}}}
+ // Draft typing updates screen instantly, saves to Supabase after a short
+ // pause with BOTH subject and body, so refresh never loses the draft.
+ function editDraft(id:string,p:Partial<Lead>){
+   setLeads(ls=>ls.map(l=>l.id===id?{...l,...p}:l));setSelected(s=>s&&s.id===id?{...s,...p}:s);
+   const cur=selected&&selected.id===id?selected:leads.find(l=>l.id===id);
+   pendingSave.current={id,draft:p.draft!==undefined?p.draft:cur?.draft||'',draftSubject:p.draftSubject!==undefined?p.draftSubject:cur?.draftSubject||''};
+   setSaveState('Unsaved changes…');
+   if(saveTimer.current)clearTimeout(saveTimer.current);
+   saveTimer.current=setTimeout(async()=>{const s=pendingSave.current;if(!s)return;setSaveState('Saving…');
+     try{await api('/api/leads',{method:'POST',body:JSON.stringify({type:'update',...s})});setSaveState('Saved to database ✓')}
+     catch(e:any){setSaveState('Save failed — check connection');setError(e.message)}},800);
+ }
+ async function login(e:any){e.preventDefault();setError('');setBusy(true);
+   if(!sb){setError('Login is not configured yet. Add NEXT_PUBLIC_SUPABASE_ANON_KEY in Cloudflare env, then refresh.');setBusy(false);return}
+   const f=new FormData(e.target);const email=String(f.get('email')).trim();
+   const{data,error}=await sb.auth.signInWithPassword({email,password:String(f.get('password'))});
+   setBusy(false);
+   if(error){setError(error.message);return}
+   try{localStorage.setItem('matig-leadmanager-email',email)}catch{}
+   const t=data.session?.access_token||'';tokenRef.current=t;setToken(t);
+   try{await load(t)}catch(err:any){setError(err.message)}}
+ async function addLead(e:any){e.preventDefault();const f=new FormData(e.target);setBusy(true);
    try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'create',company:f.get('company'),website:f.get('website'),country:f.get('country'),service:f.get('service'),pain:f.get('pain'),contact:f.get('contact')})});
-   const lead=mapLead(j.lead,[]);setLeads([lead,...leads]);setSelected(lead);setSection('Leads');setNotice('Lead saved to database.')}catch(err:any){setError(err.message)}}
- if(!token||!profile)return <main className="main"><form className="panel login" onSubmit={login}><img className="logoImg" src="/logo.svg" alt="MATIG LeadManager"/><p className="muted">{OWNER_CREDIT}</p><h1>Team Login</h1>
-   <label>Email</label><input name="email" type="email" required autoComplete="email"/><label>Password</label><input name="password" type="password" required autoComplete="current-password"/>
-   {error&&<p className="error">{error}</p>}<button className="btn" type="submit">Sign In</button>
-   <p className="muted">Private tool. Owner login first; team profiles are created by Admin. No public access.</p></form></main>;
- return <div className="app"><aside className="side"><img className="logoImg" src="/logo.svg" alt="MATIG LeadManager"/><div className="credit">{OWNER_CREDIT}<br/>{profile.email} • {profile.role}</div>
-  <nav className="nav">{sections.map(s=><button key={s} className={section===s?'on':''} onClick={()=>setSection(s)}>{s}</button>)}</nav>
-  <button className="btn ghost" onClick={async()=>{await sb?.auth.signOut();location.reload()}}>Sign Out</button></aside>
- <main className="main"><div className="top"><div><h1>{section}</h1><p className="muted">Goal: at least 1 paying ongoing client, $500+/month target.</p></div>
-{(section==='Leads'||section==='Add Lead')&&<button className="btn" onClick={()=>setSection('Add Lead')}>+ Add Lead</button>}</div>
-  {error&&<p className="error">{error}</p>}{notice&&<p className="pill">{notice}</p>}
+   const lead=mapLead(j.lead,[]);setLeads([lead,...leads]);setSelected(lead);setSection('Leads');setNotice('Lead saved to database — it stays after refresh.')}catch(err:any){setError(err.message)}setBusy(false)}
+ if(booting)return <main className="loginWrap"><div className="loginCard center"><img className="logoImg" src="/logo.svg" alt="MATIG LeadManager"/><div className="spinner"/><p className="muted">Restoring your session…</p></div></main>;
+ if(!token||!profile)return <main className="loginWrap">
+   <section className="loginHero">
+     <img className="logoImg heroLogo" src="/logo.svg" alt="MATIG LeadManager"/>
+     <h1>Every lead, draft and reply —<br/>in one private workspace.</h1>
+     <p>Researched prospects, approval queue, meetings and follow-ups for MATIG Technologix, managed by {OWNER_CREDIT}.</p>
+     <ul className="heroList"><li>✓ Leads saved in database — refresh-safe</li><li>✓ Approve drafts before any send</li><li>✓ Meetings, deadlines &amp; replies tracked</li></ul>
+   </section>
+   <form className="loginCard" onSubmit={login}>
+     <p className="eyebrow">{OWNER_CREDIT}</p><h2>Team Login</h2>
+     <p className="muted">Sign in once — your session and data stay saved after refresh.</p>
+     <label>Email</label><input name="email" type="email" required autoComplete="email" placeholder="mehboob@matigtechnologix.online" defaultValue={typeof window!=='undefined'?localStorage.getItem('matig-leadmanager-email')||'':''}/>
+     <label>Password</label>
+     <div className="pwRow"><input name="password" type={showPw?'text':'password'} required autoComplete="current-password" placeholder="Your password"/>
+     <button type="button" className="btn ghost small" onClick={()=>setShowPw(!showPw)}>{showPw?'Hide':'Show'}</button></div>
+     {!configured&&<p className="error">Login not configured yet: add NEXT_PUBLIC_SUPABASE_ANON_KEY in Cloudflare env, then refresh this page.</p>}
+     {error&&<p className="error">{error}</p>}
+     <button className="btn big" type="submit" disabled={busy}>{busy?'Signing in…':'Sign In'}</button>
+     <p className="muted center">Private tool. Team profiles are created by Admin. No public access.</p>
+   </form></main>;
+ return <div className="app"><aside className="side">
+  <div className="sideHead"><img className="logoImg" src="/logo.svg" alt="MATIG LeadManager"/>
+  <div className="credit">{OWNER_CREDIT}</div>
+  <div className="userChip"><span className="avatar">{(profile.full_name||profile.email||'M').slice(0,1).toUpperCase()}</span>
+  <span><b>{profile.full_name||'Team member'}</b><small>{profile.email} • {profile.role.replace('_',' ')}</small></span></div></div>
+  <nav className="nav">{sections.map(s=><button key={s} className={section===s?'on':''} onClick={()=>setSection(s)}><span className="navIcon">{icons[s]}</span>{s}
+    {s==='Approval Queue'&&stats.waiting>0&&<span className="badge">{stats.waiting}</span>}</button>)}</nav>
+  <button className="btn ghost signOut" onClick={async()=>{await sb?.auth.signOut();tokenRef.current='';setToken('');setProfile(null)}}>Sign Out</button></aside>
+ <main className="main"><div className="top"><div><h1>{section}</h1><p className="muted">Goal: at least 1 paying ongoing client, $500+/month target. {saveState&&<span className="saveState">{saveState}</span>}</p></div>
+{(section==='Leads'||section==='Add Lead')&&<button className="btn" onClick={()=>setSection('Add Lead')}>+ Add Lead</button>}
+{section==='Approval Queue'&&stats.waiting>0&&<button className="btn" onClick={()=>setCountAll(5)}>{countAll?`Approve all in ${countAll}s — tap again to cancel`:`Approve All (${stats.waiting})`}</button>}</div>
+  {error&&<p className="error">{error} <button className="linkBtn" onClick={()=>setError('')}>dismiss</button></p>}
+  {notice&&<p className="notice">{notice} <button className="linkBtn" onClick={()=>setNotice('')}>dismiss</button></p>}
   {(section==='Dashboard'||section==='Leads'||section==='Approval Queue')&&<>
-   {section==='Dashboard'&&<div className="cards"><div className="card"><div className="num">{stats.total}</div><div className="muted">Total leads in database</div></div>
-   <div className="card"><div className="num">{stats.waiting}</div><div className="muted">Drafts waiting</div></div>
-   <div className="card"><div className="num">{stats.replies}</div><div className="muted">Replies</div></div>
-   <div className="card"><div className="num">20+</div><div className="muted">White-label daily target</div></div></div>}
-   <p><input placeholder="Search company, service, country, status" value={query} onChange={e=>setQuery(e.target.value)}/></p>
+   {section==='Dashboard'&&<div className="cards">
+   <div className="card stat"><div className="num">{stats.total}</div><div className="muted">Total leads in database</div></div>
+   <div className="card stat"><div className="num">{stats.waiting}</div><div className="muted">Drafts waiting approval</div></div>
+   <div className="card stat"><div className="num">{stats.approved}</div><div className="muted">Approved, ready to send</div></div>
+   <div className="card stat"><div className="num">{stats.replies}</div><div className="muted">Replies</div></div></div>}
+   <div className="searchRow"><input placeholder="Search company, service, country, status…" value={query} onChange={e=>setQuery(e.target.value)}/>
+   <button className="btn ghost" onClick={async()=>{try{await load(tokenRef.current);setNotice('Reloaded latest data from database.')}catch(e:any){setError(e.message)}}}>↻ Refresh data</button></div>
    <LeadPanel leads={(section==='Approval Queue'?filtered.filter(l=>['draft_ready','assigned','approved'].includes(l.status)):filtered).slice(0,100)}
-    selected={selected} setSelected={setSelected} update={persist} sender={sender} setSender={setSender} count={count} setCount={setCount} api={api} setNotice={setNotice} setError={setError}/></>}
-  {section==='Add Lead'&&<form className="panel" onSubmit={addLead}><label>Company</label><input name="company" required/><label>Website</label><input name="website" required/><label>Country</label><input name="country"/>
-   <label>Service</label><select name="service"><option>Customer Support</option><option>QA</option><option>Web Development</option><option>Social Media</option><option>Lead Generation</option><option>Graphic Design</option><option>Digital Marketing</option><option>White-label</option></select>
-   <label>Pain evidence</label><textarea name="pain"/><label>Contact</label><input name="contact"/><button className="btn">Save Lead</button></form>}
-  {section==='Sent / Replies'&&<div className="panel"><h2>Replies inbox</h2><p className="muted">Zoho/Google replies sync here after OAuth connect. Declined leads stop follow-ups.</p>{leads.filter(l=>['sent','replied','declined'].includes(l.status)).map(l=><p key={l.id}><b>{l.company}</b> <span className="pill">{l.status}</span></p>)}</div>}
+    selected={selected} setSelected={setSelected} update={persist} editDraft={editDraft} sender={sender} setSender={setSender} count={count} setCount={setCount} api={api} setNotice={setNotice} setError={setError} saveState={saveState}/></>}
+  {section==='Add Lead'&&<form className="panel formGrid" onSubmit={addLead}>
+   <div><label>Company *</label><input name="company" required placeholder="Company name"/></div>
+   <div><label>Website *</label><input name="website" required placeholder="https://…"/></div>
+   <div><label>Country</label><input name="country" placeholder="USA / UK / Australia…"/></div>
+   <div><label>Service</label><select name="service"><option>Customer Support</option><option>QA</option><option>Web Development</option><option>Social Media</option><option>Lead Generation</option><option>Graphic Design</option><option>Digital Marketing</option><option>White-label</option></select></div>
+   <div className="span2"><label>Pain evidence</label><textarea name="pain" rows={3} placeholder="Exact complaint / growth signal with date"/></div>
+   <div className="span2"><label>Contact</label><input name="contact" placeholder="Public email / decision-maker"/></div>
+   <button className="btn" disabled={busy}>{busy?'Saving…':'Save Lead to Database'}</button></form>}
+  {section==='Sent / Replies'&&<div className="panel"><h2>Replies inbox</h2><p className="muted">Zoho/Google replies sync here after OAuth connect. Declined leads stop follow-ups.</p>
+   {leads.filter(l=>['sent','replied','declined'].includes(l.status)).length===0&&<p className="muted">Nothing sent yet.</p>}
+   {leads.filter(l=>['sent','replied','declined'].includes(l.status)).map(l=><p key={l.id}><b>{l.company}</b> <span className={'pill st-'+l.status}>{l.status}</span></p>)}</div>}
   {section==='Follow-ups'&&<div className="panel"><h2>Follow-ups</h2><p>Day 3 and Day 7 drafts prepared automatically. Approval required before every send.</p></div>}
   {section==='Meetings'&&<Meetings leads={leads} api={api} setNotice={setNotice} setError={setError}/>}
-  {section==='Team & Permissions'&&<div className="panel"><h2>Team</h2>{['Admin — full access','Semi-Admin — review all, cannot edit design/settings','Manager — assign, approve, send','Employee — assigned leads only'].map(r=><p key={r}><span className="pill">{r}</span></p>)}
+  {section==='Team & Permissions'&&<div className="panel"><h2>Team &amp; Permissions</h2>
+   <div className="cards two">{['Admin — full access','Semi-Admin — review all, cannot edit design/settings','Manager — assign, approve, send','Employee — assigned leads only'].map(r=><div className="card" key={r}><span className="pill">{r}</span></div>)}</div>
    <label>Create profile email</label><input placeholder="team@matigtechnologix.online"/><label>Role</label><select><option>Employee</option><option>Manager</option><option>Semi-Admin</option><option>Admin</option></select>
    <button className="btn" onClick={()=>setNotice('Admin creates Auth user in Supabase, then profile row with role. Invite email flow next.')}>Create &amp; Invite</button>
    {profile.is_owner_secret&&<><hr/><h3>Owner Activity</h3><button className="btn ghost" onClick={async()=>{try{const j=await api('/api/activity');setActivity(j.activity)}catch(e:any){setError(e.message)}}}>Load Activity Report</button>
    {activity.slice(0,50).map((a:any)=><p key={a.id} className="muted">{new Date(a.created_at).toLocaleString()} • {a.profiles?.email||a.profile_id} • {a.action} • active {a.active_seconds}s idle {a.idle_seconds}s</p>)}</>}</div>}
   {section==='Integrations'&&<Integrations/>}
-  {section==='Feedback / Bugs'&&<div className="panel"><h2>Feedback / Bug Report</h2><textarea placeholder="Describe bug or suggestion"/><button className="btn">Submit</button><p className="muted">Reply signed {OWNER_CREDIT}. Fix work starts after report.</p></div>}
+  {section==='Feedback / Bugs'&&<Feedback api={api} items={feedback} setItems={setFeedback} setNotice={setNotice} setError={setError}/>}
  </main></div>
 }
+function Feedback({api,items,setItems,setNotice,setError}:any){
+ const[text,setText]=useState('');const[kind,setKind]=useState('bug');
+ return <div className="panel"><h2>Feedback / Bug Report</h2>
+  <label>Type</label><select value={kind} onChange={e=>setKind(e.target.value)}><option value="bug">Bug</option><option value="suggestion">Suggestion</option></select>
+  <label>Details</label><textarea rows={4} value={text} onChange={e=>setText(e.target.value)} placeholder="Describe bug or suggestion"/>
+  <button className="btn" onClick={async()=>{try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'feedback',kind,body:text})});
+    setItems([j.feedback,...items]);setText('');setNotice('Feedback saved to database.')}catch(e:any){setError(e.message)}}}>Submit &amp; Save</button>
+  <p className="muted">Reply signed {OWNER_CREDIT}. Fix work starts after report.</p>
+  {items.map((f:any)=><div className="lead" key={f.id}><span className="pill">{f.kind}</span> <span className="pill">{f.status}</span>
+   <div>{f.body}</div><div className="muted">{f.created_at?new Date(f.created_at).toLocaleString():''}</div></div>)}
+ </div>
+}
 function Integrations(){const[items,setItems]=useState<any[]>([]);useEffect(()=>{fetch('/api/integrations').then(r=>r.json()).then(j=>setItems(j.integrations||[]))},[]);
- return <div className="cards">{items.map(x=><div className="card" key={x.provider}><b>{x.label}</b><p className="muted">{x.method}</p><span className="pill">{x.connected?'Connected':'Not connected'}</span></div>)}</div>}
-function LeadPanel({leads,selected,setSelected,update,sender,setSender,count,setCount,api,setNotice,setError}:any){
- if(!selected)return <div className="panel">No leads yet. Import runs after Supabase setup; manual Add Lead saves to database.</div>;
- return <div className="grid"><div className="panel"><h2>Leads ({leads.length} shown)</h2>{leads.map((l:Lead)=><div className="lead" key={l.id} onClick={()=>setSelected(l)}><b>{l.company}</b> <span className="pill">Score {l.score}</span><span className="pill">{l.status}</span>
-  <div className="muted">{l.service} • {l.country} • {l.source}</div><div className="muted">Added by {l.addedBy}</div></div>)}</div>
- <div className="panel"><h2>{selected.company}</h2><p className="muted">{selected.website} • {selected.contact}</p><p><b>Pain:</b> {selected.pain}</p>
+ return <div className="cards">{items.map(x=><div className="card" key={x.provider}><b>{x.label}</b><p className="muted">{x.method}</p><span className={'pill '+(x.connected?'st-approved':'')}>{x.connected?'Connected':'Not connected'}</span></div>)}</div>}
+function LeadPanel({leads,selected,setSelected,update,editDraft,sender,setSender,count,setCount,api,setNotice,setError,saveState}:any){
+ if(leads.length===0)return <div className="panel center"><h2>No leads here yet</h2><p className="muted">Manual Add Lead saves straight to the database and stays after refresh.</p></div>;
+ return <div className="grid"><div className="panel leadList"><h2>Leads ({leads.length} shown)</h2>
+  {leads.map((l:Lead)=><div className={'lead'+(selected?.id===l.id?' sel':'')} key={l.id} onClick={()=>setSelected(l)}>
+   <div className="leadTop"><b>{l.company}</b><span className="score">{l.score}</span></div>
+   <div className="muted">{l.service} • {l.country} • {l.source}</div>
+   <div><span className={'pill st-'+l.status}>{l.status.replace('_',' ')}</span>{l.reviewer&&<span className="pill">Reviewer: {l.reviewer}</span>}</div>
+   <div className="muted small">Added by {l.addedBy}</div></div>)}</div>
+ {selected&&<div className="panel detail"><div className="leadTop"><h2>{selected.company}</h2><span className={'pill st-'+selected.status}>{selected.status.replace('_',' ')}</span></div>
+  <p className="muted">{selected.website} • {selected.contact}</p>
+  {selected.pain&&<div className="painBox"><b>Pain evidence</b><p>{selected.pain}</p></div>}
   <label>Assign reviewer</label><select value={selected.reviewer||''} onChange={e=>update(selected.id,{reviewer:e.target.value,status:'assigned'})}><option value="">Select team member</option><option>Saqib</option><option>Komal</option><option>Mehboob</option></select>
-  <label>Draft subject</label><input value={selected.draftSubject||''} onChange={e=>update(selected.id,{draftSubject:e.target.value})}/>
-  <label>Draft</label><textarea rows={8} value={selected.draft||''} onChange={e=>update(selected.id,{draft:e.target.value})}/>
+  <label>Draft subject</label><input value={selected.draftSubject||''} onChange={e=>editDraft(selected.id,{draftSubject:e.target.value})} placeholder="Email subject"/>
+  <label>Draft <span className="saveState">{saveState}</span></label><textarea rows={9} value={selected.draft||''} onChange={e=>editDraft(selected.id,{draft:e.target.value})} placeholder="Personalized draft… auto-saves to database"/>
   <label>Sender account</label><select value={sender} onChange={e=>setSender(e.target.value)}><option>mehboob@matigtechnologix.online</option><option>Saqib Zoho account</option><option>Komal Zoho account</option><option>Future Google account</option></select>
   <div className="row"><button className="btn ghost" onClick={()=>setCount(0)}>Edit / Cancel</button>
-  {selected.status!=='approved'?<button className="btn" onClick={()=>setCount(5)}>{count?`Confirm approve in ${count}s — tap Edit to cancel`:'Approve'}</button>
+  {selected.status!=='approved'?<button className="btn" onClick={()=>setCount(count?0:5)}>{count?`Confirm approve in ${count}s — tap to cancel`:'Approve'}</button>
   :<button className="btn" onClick={async()=>{try{const j=await api('/api/send',{method:'POST',body:JSON.stringify({leadId:selected.id,sender})});setNotice(j.testMode?`Test sent only to ${j.to}`:'Sent')}catch(e:any){setError(e.message)}}}>Send via Zoho</button>}</div>
-  <p className="muted">Send unlocks only after approval. Until DKIM + exact go, send is test-only to Mehboob inbox. Reply/follow-up show on this lead.</p></div></div>
+  <p className="muted">Send unlocks only after approval. Until DKIM + exact go, send is test-only to Mehboob inbox. Draft auto-saves — refresh will not remove it.</p></div>}
+ </div>
 }
-
 function Meetings({leads,api,setNotice,setError}:any){
  const[items,setItems]=useState<any[]>([]);const[providers,setProviders]=useState<any[]>([]);
  async function load(){try{const j=await api('/api/meetings');setItems(j.meetings);setProviders(j.providers)}catch(e:any){setError(e.message)}}
  useEffect(()=>{load()},[]);
  async function book(e:any){e.preventDefault();const f=new FormData(e.target);
   try{await api('/api/meetings',{method:'POST',body:JSON.stringify({type:'book',leadId:f.get('leadId'),title:f.get('title'),provider:f.get('provider'),link:f.get('link'),startsAt:new Date(String(f.get('startsAt'))).toISOString(),deadlineAt:f.get('deadlineAt')?new Date(String(f.get('deadlineAt'))).toISOString():null,notes:f.get('notes')})});
-  setNotice('Meeting booked and tracked. Deadline reminder set.');load()}catch(err:any){setError(err.message)}}
+  setNotice('Meeting booked, saved and tracked. Deadline reminder set.');load()}catch(err:any){setError(err.message)}}
  return <div className="grid"><form className="panel" onSubmit={book}><h2>Book Client Meeting</h2>
   <label>Client / Lead</label><select name="leadId"><option value="">Select lead</option>{leads.slice(0,200).map((l:Lead)=><option key={l.id} value={l.id}>{l.company}</option>)}</select>
   <label>Title</label><input name="title" placeholder="Discovery / trial discussion"/>
@@ -98,6 +206,6 @@ function Meetings({leads,api,setNotice,setError}:any){
   {items.map((m:any)=><div className="lead" key={m.id}><b>{m.title}</b> <span className="pill">{m.status}</span>
    <div className="muted">{m.leads?.company||''} • {m.starts_at?new Date(m.starts_at).toLocaleString():''}</div>
    <div className="muted">Deadline: {m.deadline_at?new Date(m.deadline_at).toLocaleString():'-'} • {m.notes||''}</div>
-   <div className="row">{['done','cancelled','rescheduled'].map(s=><button key={s} className="btn ghost" onClick={async()=>{await api('/api/meetings',{method:'POST',body:JSON.stringify({type:'status',id:m.id,status:s})});load()}}>{s}</button>)}</div></div>)}
+   <div className="row">{['done','cancelled','rescheduled'].map(s=><button key={s} className="btn ghost small" onClick={async()=>{await api('/api/meetings',{method:'POST',body:JSON.stringify({type:'status',id:m.id,status:s})});load()}}>{s}</button>)}</div></div>)}
  </div></div>
 }
