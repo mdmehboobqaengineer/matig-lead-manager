@@ -13,7 +13,7 @@ export default function Home(){
  const [sender,setSender]=useState('mehboob@matigtechnologix.online');const [count,setCount]=useState(0);const [countAll,setCountAll]=useState(0);
  const [error,setError]=useState('');const [notice,setNotice]=useState('');const [query,setQuery]=useState('');const [activity,setActivity]=useState<any[]>([]);
  const [feedback,setFeedback]=useState<any[]>([]);const [saveState,setSaveState]=useState('');const [busy,setBusy]=useState(false);const [showPw,setShowPw]=useState(false);
- const [fStatus,setFStatus]=useState('all');const [fService,setFService]=useState('all');const [fScore,setFScore]=useState(0);const [sortBy,setSortBy]=useState('score');const [page,setPage]=useState(1);
+ const [preview,setPreview]=useState(false);const [fStatus,setFStatus]=useState('all');const [fService,setFService]=useState('all');const [fScore,setFScore]=useState(0);const [sortBy,setSortBy]=useState('score');const [page,setPage]=useState(1);
  const saveTimer=useRef<any>(null);const pendingSave=useRef<any>(null);
  // Restore UI position (section / search / selected lead) after refresh.
  useEffect(()=>{try{const u=JSON.parse(localStorage.getItem(UI_KEY)||'{}');
@@ -133,7 +133,7 @@ export default function Home(){
   <div className="credit">{OWNER_CREDIT}</div>
   <div className="userChip">{profile.avatar_url?<img className="avatar avatarImg" src={profile.avatar_url} alt="Profile picture"/>:<span className="avatar">{(profile.full_name||profile.email||'M').slice(0,1).toUpperCase()}</span>}
   <span><b>{profile.full_name||'Team member'}</b><small>{profile.title?profile.title+' • ':''}{profile.email} • {profile.role.replace('_',' ')}</small></span></div></div>
-  <nav className="nav">{sections.map(s=><button key={s} className={section===s?'on':''} onClick={()=>setSection(s)}><span className="navIcon">{icons[s]}</span>{s}
+  <nav className="nav">{sections.map(s=><button key={s} className={section===s?'on':''} onClick={()=>{setSection(s);setPreview(false)}}><span className="navIcon">{icons[s]}</span>{s}
     {s==='Approval Queue'&&stats.waiting>0&&<span className="badge">{stats.waiting}</span>}</button>)}</nav>
   <button className="btn ghost signOut" onClick={async()=>{await sb?.auth.signOut();tokenRef.current='';setToken('');setProfile(null)}}>Sign Out</button></aside>
  <main className="main"><div className="top"><div><h1>{section}</h1><p className="muted">Goal: at least 1 paying ongoing client, $500+/month target. {saveState&&<span className="saveState">{saveState}</span>}</p></div>
@@ -157,7 +157,7 @@ export default function Home(){
     <button className="btn ghost small" onClick={async()=>{try{await load(tokenRef.current);setNotice('Reloaded latest data from database.')}catch(e:any){setError(e.message)}}}>↻ Refresh</button>
    </div>
    <LeadPanel leads={section==='Approval Queue'?filtered.filter(l=>['draft_ready','assigned','approved'].includes(l.status)):filtered} page={page} setPage={setPage} total={leads.length}
-    selected={selected} setSelected={setSelected} update={persist} editDraft={editDraft} sender={sender} setSender={setSender} count={count} setCount={setCount} api={api} setNotice={setNotice} setError={setError} saveState={saveState}/></>}
+    selected={selected} setSelected={setSelected} preview={preview} setPreview={setPreview} update={persist} editDraft={editDraft} sender={sender} setSender={setSender} count={count} setCount={setCount} api={api} setNotice={setNotice} setError={setError} saveState={saveState}/></>}
   {section==='Add Lead'&&<form className="panel formGrid" onSubmit={addLead}>
    <div><label>Company *</label><input name="company" required placeholder="Company name"/></div>
    <div><label>Website *</label><input name="website" required placeholder="https://…"/></div>
@@ -196,29 +196,33 @@ function Feedback({api,items,setItems,setNotice,setError}:any){
 }
 function Integrations(){const[items,setItems]=useState<any[]>([]);useEffect(()=>{fetch('/api/integrations').then(r=>r.json()).then(j=>setItems(j.integrations||[]))},[]);
  return <div className="cards">{items.map(x=><div className="card" key={x.provider}><b>{x.label}</b><p className="muted">{x.method}</p><span className={'pill '+(x.connected?'st-approved':'')}>{x.connected?'Connected':'Not connected'}</span></div>)}</div>}
-function LeadPanel({leads,selected,setSelected,update,editDraft,sender,setSender,count,setCount,api,setNotice,setError,saveState,page,setPage,total}:any){
+function LeadPanel({leads,selected,setSelected,preview,setPreview,update,editDraft,sender,setSender,count,setCount,api,setNotice,setError,saveState,page,setPage,total}:any){
  const perPage=25;const pages=Math.max(1,Math.ceil(leads.length/perPage));const cur=Math.min(page||1,pages);
  const rows=leads.slice((cur-1)*perPage,cur*perPage);
  const initials=(n:string)=>n.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'L';
  const scoreCls=(v:number)=>v>=85?'hi':v>=70?'mid':v>=50?'low':'min';
+ const open=(l:Lead)=>{setSelected(l);setPreview(true);window.scrollTo({top:0,behavior:'smooth'})};
  if(leads.length===0)return <div className="panel emptyState"><div className="emptyIcon">◎</div><h2>No leads match</h2><p className="muted">Try clearing filters, or Add Lead — manual leads save straight to the database and stay after refresh.</p></div>;
+ if(preview&&selected)return <div className="previewWrap">{detailPanel()}</div>;
  return <div className="leadsGrid"><div className="panel leadTableWrap">
   <div className="tableHead"><div><h2>Leads</h2><p className="muted">{leads.length} of {total} in database • page {cur} of {pages}</p></div>
   <span className="pill st-approved">{leads.filter((l:Lead)=>l.score>=85).length} high score</span></div>
   <div className="tableScroll"><table className="leadTable"><thead><tr><th>Company</th><th>Service</th><th>Country</th><th>Score</th><th>Status</th><th>Reviewer</th><th></th></tr></thead>
-  <tbody>{rows.map((l:Lead)=><tr key={l.id} className={selected?.id===l.id?'sel':''} onClick={()=>setSelected(l)} tabIndex={0}
-    onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(l)}}} aria-selected={selected?.id===l.id}>
+  <tbody>{rows.map((l:Lead)=><tr key={l.id} className={selected?.id===l.id?'sel':''} onClick={()=>open(l)} tabIndex={0}
+    onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(l)}}} aria-selected={selected?.id===l.id}>
    <td data-label="Company"><div className="companyCell"><span className="coAvatar">{initials(l.company)}</span><span><b>{l.company}</b><small>{l.website||l.contact||'—'}</small></span></div></td>
    <td data-label="Service">{l.service||'—'}</td><td data-label="Country">{l.country||'—'}</td>
    <td data-label="Score"><span className={'scoreBadge '+scoreCls(l.score)}>{l.score}</span><span className="scoreBar"><i style={{width:Math.min(100,Math.max(0,l.score))+'%'}}/></span></td>
    <td data-label="Status"><span className={'pill st-'+l.status}>{l.status.replace('_',' ')}</span></td>
    <td data-label="Reviewer">{l.reviewer||<span className="muted">Unassigned</span>}</td>
-   <td className="chev" aria-hidden="true">›</td></tr>)}</tbody></table></div>
+   <td className="chev"><span className="viewBtn">View ›</span></td></tr>)}</tbody></table></div>
   {pages>1&&<div className="pager"><button className="btn ghost small" disabled={cur<=1} onClick={()=>setPage(cur-1)}>← Prev</button>
    <span className="muted">Showing {(cur-1)*perPage+1}–{Math.min(leads.length,cur*perPage)} of {leads.length}</span>
    <button className="btn ghost small" disabled={cur>=pages} onClick={()=>setPage(cur+1)}>Next →</button></div>}
  </div>
- {selected&&<div className="panel detail">
+ </div>
+ function detailPanel(){if(!selected)return null;return <div className="panel detail previewPanel">
+  <button className="btn ghost small backBtn" onClick={()=>setPreview(false)}>← Back to Leads</button>
   <div className="detailHead"><span className="coAvatar big">{initials(selected.company)}</span>
    <div className="detailTitle"><h2>{selected.company}</h2><p className="muted">{selected.service||'Service not set'}{selected.country?' • '+selected.country:''}</p></div>
    <span className={'pill st-'+selected.status}>{selected.status.replace('_',' ')}</span></div>
@@ -227,6 +231,10 @@ function LeadPanel({leads,selected,setSelected,update,editDraft,sender,setSender
    <div><small>Source</small><b>{selected.source||'—'}</b></div>
    <div><small>Website</small>{selected.website?<a href={selected.website.startsWith('http')?selected.website:'https://'+selected.website} target="_blank" rel="noreferrer">{selected.website.replace(/^https?:\/\//,'')}</a>:<b>—</b>}</div>
    <div><small>Contact</small><b className="wrap">{selected.contact||'—'}</b></div>
+   <div><small>Service</small><b>{selected.service||'—'}</b></div>
+   <div><small>Country</small><b>{selected.country||'—'}</b></div>
+   <div><small>Status</small><b>{selected.status.replace('_',' ')}</b></div>
+   <div><small>Reviewer</small><b>{selected.reviewer||'Unassigned'}</b></div>
    <div className="span2"><small>Added by</small><b>{selected.addedBy}</b></div>
   </div>
   {selected.pain&&<div className="painBox"><b>⚠ Pain evidence</b><p>{selected.pain}</p></div>}
@@ -238,7 +246,6 @@ function LeadPanel({leads,selected,setSelected,update,editDraft,sender,setSender
   {selected.status!=='approved'?<button className="btn" onClick={()=>setCount(count?0:5)}>{count?`Confirm approve in ${count}s — tap to cancel`:'Approve'}</button>
   :<button className="btn" onClick={async()=>{try{const j=await api('/api/send',{method:'POST',body:JSON.stringify({leadId:selected.id,sender})});setNotice(j.testMode?`Test sent only to ${j.to}`:'Sent')}catch(e:any){setError(e.message)}}}>Send via Zoho</button>}</div>
   <p className="muted">Send unlocks only after approval. Until DKIM + exact go, send is test-only to Mehboob inbox. Draft auto-saves — refresh will not remove it.</p></div>}
- </div>
 }
 function Meetings({leads,api,setNotice,setError}:any){
  const[items,setItems]=useState<any[]>([]);const[providers,setProviders]=useState<any[]>([]);
