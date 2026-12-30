@@ -1,30 +1,28 @@
 # MATIG Lead Manager
+Credit in tool: **Muhammad Mehboob - Project Manager** (no other name).
+Live: https://matig-lead-manager.mdrazwonn.workers.dev/ (Cloudflare Workers + OpenNext, free workers.dev; domain later)
+Supabase project: `matig-lead-manager` ref `olsbfenohvyobmygkkuq` (Singapore).
 
-Owner credit everywhere: **Muhammad Mehboob - Project Manager**
+## Real-build setup order (secure, no secrets in chat/git)
+1. Supabase Dashboard > SQL Editor: run `supabase/schema.sql`.
+2. Supabase Auth > Users: create owner user (Mehboob email + password he sets).
+3. SQL Editor: insert owner profile (replace UUID/email):
+   `insert into profiles(id,email,full_name,role,is_owner_secret) values('<auth-user-uuid>','<owner-email>','Muhammad Mehboob','admin',true);`
+   Secret activity is readable ONLY by `is_owner_secret` (RLS + API 404 for others, incl. Admin).
+4. Supabase Settings > API: copy publishable/anon key + service role key into Cloudflare Worker env/secrets:
+   `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (never chat, never git).
+5. Import leads (payload kept outside public repo):
+   `SUPABASE_SERVICE_ROLE_KEY=... node scripts/import-leads.mjs /path/leads-import-429.json`
+   Imports 429 Sprint Tracker leads + top-15 drafts, upsert by external_key.
+6. Zoho: connect OAuth, set `ZOHO_ACCOUNT_ID` + `ZOHO_ACCESS_TOKEN` as Cloudflare secrets.
+   `OUTREACH_LIVE=false` = Send is TEST ONLY to `ZOHO_TEST_TO` (Mehboob inbox). No outreach until DKIM fixed + exact approval; then set true.
+7. Team: Admin creates Auth user + profile row with role admin/semi_admin/manager/employee.
 
-## Stack
-Next.js + TypeScript, Supabase PostgreSQL/Auth (project `matig-lead-manager`, ref `olsbfenohvyobmygkkuq`, Singapore), Cloudflare hosting/domain later.
+## Features
+Login gate (no public access), Supabase-backed leads/manual add, search, assign reviewer,
+draft edit, approve with 5-second confirm/cancel, sender select (multiple Zoho/Google),
+guarded Zoho send, replies/follow-ups/meetings sections, Integrations page,
+roles/permissions, feedback/bugs, secret owner activity tracking (active/idle heartbeat).
 
-## Run
-```bash
-npm install
-cp .env.example .env.local
-npm run dev
-npm run build
-```
-
-## Database
-Run `supabase/schema.sql` in Supabase SQL Editor. Add anon key to `NEXT_PUBLIC_SUPABASE_ANON_KEY`; service role key only in server env, never chat/GitHub.
-
-## Features in MVP
-Dashboard, leads, manual add, approval queue with assign reviewer, 5-second approve confirmation/edit cancel, sender select (multiple Zoho/Google), Send via Zoho API stub until OAuth connected, replies/follow-ups, meetings/deadlines, team roles Admin/Semi-Admin/Manager/Employee, Integrations page (Zoho, Google, LinkedIn, Facebook, Instagram, website, Hunter, Apollo, Sheets), feedback/bugs, secret owner activity tracking hidden by RLS `is_owner_secret`.
-
-## Deploy — Cloudflare Workers + OpenNext
-GitHub repo `mdmehboobqaengineer/matig-lead-manager` connected to Cloudflare Workers (not Pages).
-- Build command: `npm run deploy` (runs `opennextjs-cloudflare build && opennextjs-cloudflare deploy`), or in Workers Builds use build `npx opennextjs-cloudflare build` and deploy `npx opennextjs-cloudflare deploy`.
-- Worker name `matig-lead-manager` in `wrangler.jsonc`; entry `.open-next/worker.js`, assets `.open-next/assets`.
-- Local Workers preview: `npm run preview`. Typegen: `npm run cf-typegen`.
-- Env vars/secrets set in Cloudflare Workers settings, never committed. Domain later e.g. `leads.matigtechnologix.online`; free `workers.dev` works without a domain.
-
-## Blockers to go live
-Supabase anon/service keys from dashboard, run schema SQL, GitHub repo creation/access, Cloudflare project deploy approval, Zoho/Google OAuth credentials in env.
+## Deploy
+Workers Builds: build `npx opennextjs-cloudflare build`, deploy `npx wrangler deploy`.

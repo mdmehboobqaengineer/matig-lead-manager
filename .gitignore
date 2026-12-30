@@ -6,3 +6,8 @@ out/
 .env*.local
 .dev.vars*
 !.dev.vars.example
+
+# local secrets / lead data never commit
+.dev.vars
+*.local
+leads-import*.json
