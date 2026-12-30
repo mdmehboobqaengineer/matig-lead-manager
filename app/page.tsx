@@ -88,7 +88,7 @@ export default function Home(){
  if(!token||!profile)return <main className="loginWrap">
    <section className="loginHero">
      <img className="logoImg heroLogo" src="/logo.svg" alt="MATIG LeadManager"/>
-     <h1>Every lead, draft and reply —<br/>in one private workspace.</h1>
+     <h1><span>Every lead, draft</span><span>and reply, in one</span><span className="accent">private workspace.</span></h1>
      <p>Researched prospects, approval queue, meetings and follow-ups for MATIG Technologix, managed by {OWNER_CREDIT}.</p>
      <ul className="heroList"><li>✓ Leads saved in database — refresh-safe</li><li>✓ Approve drafts before any send</li><li>✓ Meetings, deadlines &amp; replies tracked</li></ul>
    </section>

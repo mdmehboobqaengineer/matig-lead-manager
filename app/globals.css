@@ -5,13 +5,16 @@ body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;ba
 h1,h2,h3{letter-spacing:-.02em}
 a{color:var(--teal)}
 /* ---------- Login ---------- */
-.loginWrap{min-height:100vh;display:grid;grid-template-columns:1.15fr .85fr;gap:28px;align-items:center;max-width:1180px;margin:0 auto;padding:36px 24px}
-.loginHero h1{font-size:clamp(30px,4.4vw,50px);line-height:1.08;margin:22px 0 14px;color:var(--navy)}
-.loginHero p{color:#3d5a73;font-size:17px;line-height:1.6;max-width:520px}
-.heroLogo{max-width:300px}
-.heroList{list-style:none;padding:0;margin:24px 0 0;display:grid;gap:10px;font-weight:650;color:var(--navy2)}
-.heroList li{background:rgba(255,255,255,.75);border:1px solid var(--line);border-radius:12px;padding:11px 14px;max-width:460px;box-shadow:var(--shadow)}
-.loginCard{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:32px;box-shadow:0 24px 60px rgba(11,34,57,.14)}
+.loginWrap{min-height:100dvh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(380px,.95fr);gap:clamp(36px,6vw,84px);align-items:center;max-width:1240px;margin:0 auto;padding:48px 36px}
+.loginHero{min-width:0}
+.loginHero h1{font-size:clamp(38px,4.2vw,56px);line-height:1.06;letter-spacing:-.035em;margin:30px 0 18px;color:var(--navy);text-wrap:balance}
+.loginHero h1 span{display:block}
+.loginHero h1 .accent{color:var(--teal)}
+.loginHero p{color:#3d5a73;font-size:17px;line-height:1.65;max-width:500px;margin:0}
+.heroLogo{max-width:292px;background:transparent}
+.heroList{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:10px;font-weight:650;color:var(--navy2)}
+.heroList li{background:rgba(255,255,255,.72);border:1px solid var(--line);border-radius:14px;padding:12px 16px;max-width:460px;box-shadow:var(--shadow)}
+.loginCard{background:var(--card);border:1px solid var(--line);border-radius:26px;padding:34px;box-shadow:0 24px 60px rgba(11,34,57,.14);width:100%;max-width:520px;justify-self:end}
 .loginCard h2{margin:4px 0 6px;font-size:30px}
 .loginCard.center{text-align:center;grid-column:1/-1;max-width:420px;margin:0 auto;width:100%}
 .loginCard .logoImg{margin:0 auto 10px}
@@ -80,8 +83,9 @@ textarea{resize:vertical;line-height:1.55}
 hr{border:0;border-top:1px solid var(--line);margin:20px 0}
 /* ---------- Responsive ---------- */
 @media(max-width:1020px){
- .loginWrap{grid-template-columns:1fr;padding:24px 16px;gap:18px}
- .loginHero{text-align:center}.heroLogo{margin:0 auto}.loginHero p{margin:0 auto}.heroList li{margin:0 auto;width:100%}
+ .loginWrap{grid-template-columns:1fr;padding:32px 20px 40px;gap:30px}
+ .loginHero{text-align:center}.heroLogo{margin:0 auto;max-width:260px}.loginHero h1{margin:24px 0 14px}.loginHero p{margin:0 auto}.heroList li{margin:0 auto;width:100%}
+ .loginCard{justify-self:center}
  .app{grid-template-columns:1fr}
  .side{position:static;height:auto}
  .nav{display:flex;flex-wrap:wrap}.nav button{width:auto}
@@ -94,7 +98,10 @@ hr{border:0;border-top:1px solid var(--line);margin:20px 0}
  .cards,.cards.two{grid-template-columns:1fr}
  .formGrid{grid-template-columns:1fr}
  .top h1{font-size:26px}
- .loginCard{padding:24px 18px}
+ .loginWrap{padding:24px 16px 32px;gap:24px}
+ .loginHero h1{font-size:34px}
+ .heroLogo{max-width:232px}
+ .loginCard{padding:26px 20px;border-radius:22px}
  .searchRow{flex-direction:column}
  .btn{min-height:44px}
 }
