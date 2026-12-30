@@ -22,7 +22,11 @@ Supabase project: `matig-lead-manager` ref `olsbfenohvyobmygkkuq` (Singapore).
    Imports 429 Sprint Tracker leads + top-15 drafts, upsert by external_key.
 6. Zoho: connect OAuth, set `ZOHO_ACCOUNT_ID` + `ZOHO_ACCESS_TOKEN` as Cloudflare secrets.
    `OUTREACH_LIVE=false` = Send is TEST ONLY to `ZOHO_TEST_TO` (Mehboob inbox). No outreach until DKIM fixed + exact approval; then set true.
-7. Team: Admin creates Auth user + profile row with role admin/semi_admin/manager/employee.
+7. Team: run `supabase/migrations/20261230_team_permissions.sql` once, then Admin
+   creates users in Team & Permissions (name, email, temporary password, role,
+   permissions). Every created user appears in the Assign reviewer dropdown.
+   No service-role key is required; if `SUPABASE_SERVICE_ROLE_KEY` is set in
+   Cloudflare it is used instead and emails are pre-confirmed.
 
 ## Features
 Login gate (no public access), Supabase-backed leads/manual add, search, assign reviewer,
@@ -44,3 +48,14 @@ to their own folder). Until that migration runs, saves fall back to the
 login's auth metadata and pictures to a resized in-profile image, so the
 section still works and persists after refresh; columns/storage take over
 automatically once the migration is applied.
+
+## Team & Permissions
+Admin creates team profiles in the tool with role
+(admin/semi_admin/manager/employee) and permissions (approve, assign, send,
+manage team, view activity), and can change them later in the same section.
+Created users sign in with their email + the temporary password Admin set
+(one email confirmation first if Supabase email confirmation is on and no
+service-role key is configured), and all of them show in the Assign reviewer
+dropdown. Requires the one-time team migration above (team can read profiles;
+Admin can insert/update them; secret-owner can never be granted in the tool).
+Save feedback in the UI is a small auto-clearing "Saved ✓" indicator only.

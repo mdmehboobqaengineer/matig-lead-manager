@@ -7,7 +7,12 @@ export async function GET(req:Request){
   if(error) return NextResponse.json({ok:false,error:error.message},{status:500});
   const {data:drafts}=await a.db.from('drafts').select('*');
   const {data:feedback}=await a.db.from('feedback').select('*').order('created_at',{ascending:false}).limit(50);
-  return NextResponse.json({ok:true,leads,drafts:drafts||[],feedback:feedback||[],profile:a.profile},{headers:{'cache-control':'no-store'}});
+  // Team list for the Assign reviewer dropdown: every created user shows.
+  let team:any[]=[];
+  const tq=await a.db.from('profiles').select('id,email,full_name,role,title,avatar_url').order('created_at',{ascending:true});
+  if(!tq.error)team=tq.data||[];
+  else{const basic=await a.db.from('profiles').select('id,email,full_name,role').order('created_at',{ascending:true});team=basic.data||[]}
+  return NextResponse.json({ok:true,leads,drafts:drafts||[],feedback:feedback||[],profile:a.profile,team},{headers:{'cache-control':'no-store'}});
 }
 export async function POST(req:Request){
   const a=await requireProfile(req); if('error' in a) return NextResponse.json({ok:false,error:a.error},{status:a.status});
@@ -32,7 +37,7 @@ export async function POST(req:Request){
   if(body.type==='update'){
     const patch:any={updated_at:new Date().toISOString()};
     if(body.status)patch.status=body.status;
-    if(body.reviewer!==undefined){patch.reviewer_name=body.reviewer;patch.status=body.status||'assigned'}
+    if(body.reviewer!==undefined){patch.reviewer_name=body.reviewer||null;patch.assigned_reviewer=body.reviewerId||null;patch.status=body.reviewer?(body.status||'assigned'):(body.status||'draft_ready')}
     const {error}=await a.db.from('leads').update(patch).eq('id',body.id);
     if(error) return NextResponse.json({ok:false,error:error.message},{status:500});
     if(body.draft!==undefined||body.draftSubject!==undefined){
