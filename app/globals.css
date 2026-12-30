@@ -208,3 +208,84 @@ input:disabled{background:#f1f5f9;color:var(--muted);cursor:not-allowed;text-tra
  .leadTable td.chev{display:flex}
  .leadTable td{width:100%!important}
 }
+/* ---------- CRM redesign: lead preview + list ---------- */
+.previewWrap{margin-top:6px}
+.crmPreview{display:grid;gap:18px}
+.crmTopBar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.crmTopBar .backBtn{margin:0}
+.crmCrumb{color:var(--muted);font-size:13.5px}.crmCrumb b{color:var(--navy)}
+.crmTopBar .pill{margin-left:auto;font-size:13px;padding:6px 14px}
+.crmHero{display:flex;align-items:center;gap:22px;flex-wrap:wrap;color:#fff;border-radius:24px;padding:30px 34px;
+ background:radial-gradient(640px 300px at 88% -40%,rgba(20,184,166,.55),transparent 60%),linear-gradient(120deg,#0b2239,#0d3b4c 55%,#0f766e);
+ box-shadow:0 24px 50px rgba(11,34,57,.28)}
+.heroAvatar{width:84px;height:84px;border-radius:24px;font-size:32px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(4px)}
+.crmHeroText{flex:1;min-width:240px}
+.crmEyebrow{margin:0;font-size:11.5px;font-weight:850;letter-spacing:.14em;text-transform:uppercase;color:#5eead4}
+.crmHeroText h2{margin:4px 0 6px;font-size:clamp(30px,3.4vw,44px);line-height:1.05;letter-spacing:-.03em;overflow-wrap:anywhere}
+.crmHeroSub{margin:0;color:#c7e8e2;font-size:15px}
+.crmHeroChips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.heroChip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:99px;padding:6px 13px;font-size:13px;font-weight:650;text-decoration:none;overflow-wrap:anywhere}
+a.heroChip:hover{background:rgba(255,255,255,.22)}
+.scoreRing{--score:0;flex:0 0 auto;width:104px;height:104px;border-radius:50%;display:grid;place-items:center;
+ background:conic-gradient(#2dd4bf calc(var(--score)*1%),rgba(255,255,255,.18) 0)}
+.scoreRing>span{width:82px;height:82px;border-radius:50%;background:#0c2c40;display:grid;place-content:center;text-align:center}
+.scoreRing b{font-size:30px;line-height:1}.scoreRing small{color:#9fd8cf;font-size:11px;font-weight:750}
+.scoreRing.low{background:conic-gradient(#facc15 calc(var(--score)*1%),rgba(255,255,255,.18) 0)}
+.scoreRing.min{background:conic-gradient(#94a3b8 calc(var(--score)*1%),rgba(255,255,255,.18) 0)}
+.crmLayout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;align-items:start}
+.crmMain{display:grid;gap:18px;min-width:0}
+.crmSide{display:grid;gap:18px;position:sticky;top:22px}
+.crmCard{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px 26px;box-shadow:var(--shadow);min-width:0}
+.crmCardHead{display:flex;gap:13px;align-items:center;margin-bottom:14px}
+.crmCardHead h3{margin:0;font-size:18px;color:var(--navy)}
+.crmCardHead p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.crmCardIcon{flex:0 0 auto;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:var(--mint);color:var(--teal);font-weight:900;font-size:17px}
+.crmCardIcon.warn{background:#fef3c7;color:#b45309}
+.painCard{border-left:5px solid #f59e0b;background:linear-gradient(180deg,#fffdf5,#fff)}
+.painText{margin:0;font-size:15px;line-height:1.75;color:#334155;overflow-wrap:anywhere;white-space:pre-wrap}
+.draftCard label{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.draftSubject{font-size:16px;font-weight:700;padding:13px 14px}
+.draftCard textarea{font-size:15px;line-height:1.7;padding:14px;min-height:240px;background:#fcfefe}
+.draftSave{margin-left:auto}
+.draftNote{margin:2px 0 0;line-height:1.6}
+.sideCard h3{margin:0 0 14px;font-size:16px;color:var(--navy)}
+.sideRow{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 0;border-top:1px solid #edf3f5;font-size:14px}
+.sideRow:first-of-type{border-top:0}
+.sideRow small{color:var(--muted);font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;flex:0 0 auto}
+.sideRow span{text-align:right;font-weight:650;overflow-wrap:anywhere;min-width:0}
+.sideCard select{margin-bottom:14px}
+.crmSteps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}
+.crmSteps span{text-align:center;font-size:11px;font-weight:800;color:#94a3b8;background:#f1f5f9;border-radius:99px;padding:6px 2px}
+.crmSteps span.done{background:var(--mint);color:#115e59}
+.crmActions{position:sticky;bottom:18px;display:grid;grid-template-columns:auto 1fr;gap:10px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);
+ border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 18px 40px rgba(11,34,57,.16)}
+.crmActions .btn{min-height:50px;font-size:15px}
+/* List matches preview */
+.filterBar{border-radius:18px;padding:14px;background:#fff}
+.leadTableWrap{border-radius:22px}
+.tableHead{padding:22px 24px 14px;align-items:flex-end}
+.tableHead h2{font-size:24px;color:var(--navy)}
+.headChips{display:flex;gap:8px;flex-wrap:wrap}
+.headChip{background:#f0fdfa;border:1px solid #99f6e4;color:#115e59;border-radius:99px;padding:6px 13px;font-size:12.5px;font-weight:650}
+.headChip b{font-size:14px}
+.leadTable th{background:#f7fbfb;padding:12px 16px}
+.leadTable tbody tr{transition:background .12s,box-shadow .12s}
+.leadTable tbody tr:hover{background:#f0fdf9;box-shadow:inset 3px 0 0 var(--teal2)}
+.companyCell b{font-size:15.5px;color:var(--navy)}
+.viewBtn{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:99px;padding:6px 12px}
+.pager{padding:15px 20px}
+@media(max-width:1180px){
+ .crmLayout{grid-template-columns:1fr}
+ .crmSide{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .crmActions{grid-column:1/-1}
+}
+@media(max-width:760px){
+ .crmHero{padding:24px 20px;gap:16px;border-radius:20px}
+ .heroAvatar{width:62px;height:62px;border-radius:18px;font-size:24px}
+ .scoreRing{width:84px;height:84px}.scoreRing>span{width:66px;height:66px}.scoreRing b{font-size:24px}
+ .crmCard{padding:20px}
+ .crmSide{grid-template-columns:1fr}
+ .crmActions{bottom:10px;grid-template-columns:1fr}
+ .crmTopBar .pill{margin-left:0}
+ .tableHead{align-items:flex-start;flex-direction:column}
+}

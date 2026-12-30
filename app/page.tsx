@@ -147,7 +147,7 @@ export default function Home(){
    <div className="card stat"><div className="num">{stats.waiting}</div><div className="muted">Drafts waiting approval</div></div>
    <div className="card stat"><div className="num">{stats.approved}</div><div className="muted">Approved, ready to send</div></div>
    <div className="card stat"><div className="num">{stats.replies}</div><div className="muted">Replies</div></div></div>}
-   <div className="filterBar">
+   {!preview&&<div className="filterBar">
     <div className="searchBox"><span aria-hidden="true">⌕</span><input placeholder="Search company, contact, website, pain…" value={query} onChange={e=>setQuery(e.target.value)} aria-label="Search leads"/>{query&&<button className="clearX" onClick={()=>setQuery('')} aria-label="Clear search">×</button>}</div>
     <select value={fStatus} onChange={e=>setFStatus(e.target.value)} aria-label="Filter by status"><option value="all">All statuses</option>{['new','researched','draft_ready','assigned','approved','sent','replied','meeting','client','declined'].map(x=><option key={x} value={x}>{x.replace('_',' ')}</option>)}</select>
     <select value={fService} onChange={e=>setFService(e.target.value)} aria-label="Filter by service"><option value="all">All services</option>{services.map(x=><option key={x} value={x}>{x}</option>)}</select>
@@ -155,7 +155,7 @@ export default function Home(){
     <select value={sortBy} onChange={e=>setSortBy(e.target.value)} aria-label="Sort leads"><option value="score">Top score first</option><option value="company">Company A–Z</option><option value="status">Status</option></select>
     {(query||fStatus!=='all'||fService!=='all'||fScore>0)&&<button className="btn ghost small" onClick={()=>{setQuery('');setFStatus('all');setFService('all');setFScore(0)}}>Clear filters</button>}
     <button className="btn ghost small" onClick={async()=>{try{await load(tokenRef.current);setNotice('Reloaded latest data from database.')}catch(e:any){setError(e.message)}}}>↻ Refresh</button>
-   </div>
+   </div>}
    <LeadPanel leads={section==='Approval Queue'?filtered.filter(l=>['draft_ready','assigned','approved'].includes(l.status)):filtered} page={page} setPage={setPage} total={leads.length}
     selected={selected} setSelected={setSelected} preview={preview} setPreview={setPreview} update={persist} editDraft={editDraft} sender={sender} setSender={setSender} count={count} setCount={setCount} api={api} setNotice={setNotice} setError={setError} saveState={saveState}/></>}
   {section==='Add Lead'&&<form className="panel formGrid" onSubmit={addLead}>
@@ -205,8 +205,10 @@ function LeadPanel({leads,selected,setSelected,preview,setPreview,update,editDra
  if(leads.length===0)return <div className="panel emptyState"><div className="emptyIcon">◎</div><h2>No leads match</h2><p className="muted">Try clearing filters, or Add Lead — manual leads save straight to the database and stay after refresh.</p></div>;
  if(preview&&selected)return <div className="previewWrap">{detailPanel()}</div>;
  return <div className="leadsGrid"><div className="panel leadTableWrap">
-  <div className="tableHead"><div><h2>Leads</h2><p className="muted">{leads.length} of {total} in database • page {cur} of {pages}</p></div>
-  <span className="pill st-approved">{leads.filter((l:Lead)=>l.score>=85).length} high score</span></div>
+  <div className="tableHead"><div><p className="eyebrow">Pipeline</p><h2>Leads</h2><p className="muted">{leads.length} of {total} in database • page {cur} of {pages} • click a lead for full preview</p></div>
+  <div className="headChips"><span className="headChip"><b>{leads.filter((l:Lead)=>l.score>=85).length}</b> high score</span>
+  <span className="headChip"><b>{leads.filter((l:Lead)=>['draft_ready','assigned'].includes(l.status)).length}</b> waiting approval</span>
+  <span className="headChip"><b>{leads.filter((l:Lead)=>l.status==='approved').length}</b> approved</span></div></div>
   <div className="tableScroll"><table className="leadTable"><thead><tr><th>Company</th><th>Service</th><th>Country</th><th>Score</th><th>Status</th><th>Reviewer</th><th></th></tr></thead>
   <tbody>{rows.map((l:Lead)=><tr key={l.id} className={selected?.id===l.id?'sel':''} onClick={()=>open(l)} tabIndex={0}
     onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(l)}}} aria-selected={selected?.id===l.id}>
@@ -221,31 +223,81 @@ function LeadPanel({leads,selected,setSelected,preview,setPreview,update,editDra
    <button className="btn ghost small" disabled={cur>=pages} onClick={()=>setPage(cur+1)}>Next →</button></div>}
  </div>
  </div>
- function detailPanel(){if(!selected)return null;return <div className="panel detail previewPanel">
-  <button className="btn ghost small backBtn" onClick={()=>setPreview(false)}>← Back to Leads</button>
-  <div className="detailHead"><span className="coAvatar big">{initials(selected.company)}</span>
-   <div className="detailTitle"><h2>{selected.company}</h2><p className="muted">{selected.service||'Service not set'}{selected.country?' • '+selected.country:''}</p></div>
-   <span className={'pill st-'+selected.status}>{selected.status.replace('_',' ')}</span></div>
-  <div className="metaGrid">
-   <div><small>Score</small><b>{selected.score} / 100</b></div>
-   <div><small>Source</small><b>{selected.source||'—'}</b></div>
-   <div><small>Website</small>{selected.website?<a href={selected.website.startsWith('http')?selected.website:'https://'+selected.website} target="_blank" rel="noreferrer">{selected.website.replace(/^https?:\/\//,'')}</a>:<b>—</b>}</div>
-   <div><small>Contact</small><b className="wrap">{selected.contact||'—'}</b></div>
-   <div><small>Service</small><b>{selected.service||'—'}</b></div>
-   <div><small>Country</small><b>{selected.country||'—'}</b></div>
-   <div><small>Status</small><b>{selected.status.replace('_',' ')}</b></div>
-   <div><small>Reviewer</small><b>{selected.reviewer||'Unassigned'}</b></div>
-   <div className="span2"><small>Added by</small><b>{selected.addedBy}</b></div>
+ function detailPanel(){if(!selected)return null;
+  const site=selected.website?(selected.website.startsWith('http')?selected.website:'https://'+selected.website):'';
+  const detail=(label:string,value:any)=><div className="sideRow"><small>{label}</small><span>{value||'—'}</span></div>;
+  return <article className="crmPreview">
+  <div className="crmTopBar">
+   <button className="btn ghost small backBtn" onClick={()=>setPreview(false)}>← Back to Leads</button>
+   <span className="crmCrumb">Leads <span aria-hidden="true">/</span> <b>{selected.company}</b></span>
+   <span className={'pill st-'+selected.status}>{selected.status.replace('_',' ')}</span>
   </div>
-  {selected.pain&&<div className="painBox"><b>⚠ Pain evidence</b><p>{selected.pain}</p></div>}
-  <label>Assign reviewer</label><select value={selected.reviewer||''} onChange={e=>update(selected.id,{reviewer:e.target.value,status:'assigned'})}><option value="">Select team member</option><option>Saqib</option><option>Komal</option><option>Mehboob</option></select>
-  <label>Draft subject</label><input value={selected.draftSubject||''} onChange={e=>editDraft(selected.id,{draftSubject:e.target.value})} placeholder="Email subject"/>
-  <label>Draft <span className="saveState">{saveState}</span></label><textarea rows={9} value={selected.draft||''} onChange={e=>editDraft(selected.id,{draft:e.target.value})} placeholder="Personalized draft… auto-saves to database"/>
-  <label>Sender account</label><select value={sender} onChange={e=>setSender(e.target.value)}><option>mehboob@matigtechnologix.online</option><option>Saqib Zoho account</option><option>Komal Zoho account</option><option>Future Google account</option></select>
-  <div className="row detailActions"><button className="btn ghost" onClick={()=>setCount(0)}>Edit / Cancel</button>
-  {selected.status!=='approved'?<button className="btn" onClick={()=>setCount(count?0:5)}>{count?`Confirm approve in ${count}s — tap to cancel`:'Approve'}</button>
-  :<button className="btn" onClick={async()=>{try{const j=await api('/api/send',{method:'POST',body:JSON.stringify({leadId:selected.id,sender})});setNotice(j.testMode?`Test sent only to ${j.to}`:'Sent')}catch(e:any){setError(e.message)}}}>Send via Zoho</button>}</div>
-  <p className="muted">Send unlocks only after approval. Until DKIM + exact go, send is test-only to Mehboob inbox. Draft auto-saves — refresh will not remove it.</p></div>}
+  <header className="crmHero">
+   <span className="coAvatar heroAvatar">{initials(selected.company)}</span>
+   <div className="crmHeroText">
+    <p className="crmEyebrow">Lead preview</p>
+    <h2>{selected.company}</h2>
+    <p className="crmHeroSub">{selected.service||'Service not set'}{selected.country?' • '+selected.country:''}{selected.source?' • via '+selected.source:''}</p>
+    <div className="crmHeroChips">
+     {site&&<a className="heroChip" href={site} target="_blank" rel="noreferrer">↗ {selected.website.replace(/^https?:\/\//,'').replace(/\/$/,'')}</a>}
+     {selected.contact&&<span className="heroChip">✉ {selected.contact}</span>}
+     <span className="heroChip">Reviewer: {selected.reviewer||'Unassigned'}</span>
+    </div>
+   </div>
+   <div className={'scoreRing '+scoreCls(selected.score)} style={{'--score':Math.min(100,Math.max(0,selected.score))} as any}>
+    <span><b>{selected.score}</b><small>/ 100</small></span>
+   </div>
+  </header>
+  <div className="crmLayout">
+   <div className="crmMain">
+    {selected.pain&&<section className="crmCard painCard">
+     <div className="crmCardHead"><span className="crmCardIcon warn">!</span><div><h3>Pain evidence</h3><p>Why this lead, in their customers' words</p></div></div>
+     <p className="painText">{selected.pain}</p>
+    </section>}
+    <section className="crmCard draftCard">
+     <div className="crmCardHead"><span className="crmCardIcon">✎</span><div><h3>Outreach draft</h3><p>Auto-saves to database as you type</p></div>
+      <span className="saveState draftSave">{saveState}</span></div>
+     <label>Subject</label>
+     <input className="draftSubject" value={selected.draftSubject||''} onChange={e=>editDraft(selected.id,{draftSubject:e.target.value})} placeholder="Email subject"/>
+     <label>Message</label>
+     <textarea rows={11} value={selected.draft||''} onChange={e=>editDraft(selected.id,{draft:e.target.value})} placeholder="Personalized draft… auto-saves to database"/>
+     <p className="muted draftNote">Send unlocks only after approval. Until DKIM + exact go, send is test-only to Mehboob inbox. Refresh will not remove this draft.</p>
+    </section>
+   </div>
+   <aside className="crmSide">
+    <section className="crmCard sideCard">
+     <h3>Lead details</h3>
+     {detail('Status',<span className={'pill st-'+selected.status}>{selected.status.replace('_',' ')}</span>)}
+     {detail('Score',selected.score+' / 100')}
+     {detail('Service',selected.service)}
+     {detail('Country',selected.country)}
+     {detail('Source',selected.source)}
+     {detail('Website',site?<a href={site} target="_blank" rel="noreferrer">{selected.website.replace(/^https?:\/\//,'')}</a>:'—')}
+     {detail('Contact',selected.contact)}
+     {detail('Added by',selected.addedBy)}
+    </section>
+    <section className="crmCard sideCard">
+     <h3>Workflow</h3>
+     <label>Assign reviewer</label>
+     <select value={selected.reviewer||''} onChange={e=>update(selected.id,{reviewer:e.target.value,status:'assigned'})}><option value="">Select team member</option><option>Saqib</option><option>Komal</option><option>Mehboob</option></select>
+     <label>Sender account</label>
+     <select value={sender} onChange={e=>setSender(e.target.value)}><option>mehboob@matigtechnologix.online</option><option>Saqib Zoho account</option><option>Komal Zoho account</option><option>Future Google account</option></select>
+     <div className="crmSteps">
+      <span className="done">1 Researched</span>
+      <span className={selected.draft?'done':''}>2 Draft</span>
+      <span className={selected.status==='approved'||selected.status==='sent'?'done':''}>3 Approved</span>
+      <span className={selected.status==='sent'||selected.status==='replied'?'done':''}>4 Sent</span>
+     </div>
+    </section>
+    <div className="crmActions">
+     <button className="btn ghost" onClick={()=>setCount(0)}>Edit / Cancel</button>
+     {selected.status!=='approved'
+      ?<button className="btn" onClick={()=>setCount(count?0:5)}>{count?`Confirm approve in ${count}s — tap to cancel`:'Approve draft'}</button>
+      :<button className="btn" onClick={async()=>{try{const j=await api('/api/send',{method:'POST',body:JSON.stringify({leadId:selected.id,sender})});setNotice(j.testMode?`Test sent only to ${j.to}`:'Sent')}catch(e:any){setError(e.message)}}}>Send via Zoho</button>}
+    </div>
+   </aside>
+  </div>
+ </article>}
 }
 function Meetings({leads,api,setNotice,setError}:any){
  const[items,setItems]=useState<any[]>([]);const[providers,setProviders]=useState<any[]>([]);
