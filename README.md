@@ -1,4 +1,6 @@
-# MATIG Lead Manager
+# MATIG LeadManager
+
+![MATIG LeadManager](public/logo.svg)
 Credit in tool: **Muhammad Mehboob - Project Manager** (no other name).
 Live: https://matig-lead-manager.mdrazwonn.workers.dev/ (Cloudflare Workers + OpenNext, free workers.dev; domain later)
 Supabase project: `matig-lead-manager` ref `olsbfenohvyobmygkkuq` (Singapore).

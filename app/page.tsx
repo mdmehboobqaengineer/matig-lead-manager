@@ -27,11 +27,11 @@ export default function Home(){
  async function addLead(e:any){e.preventDefault();const f=new FormData(e.target);
    try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'create',company:f.get('company'),website:f.get('website'),country:f.get('country'),service:f.get('service'),pain:f.get('pain'),contact:f.get('contact')})});
    const lead=mapLead(j.lead,[]);setLeads([lead,...leads]);setSelected(lead);setSection('Leads');setNotice('Lead saved to database.')}catch(err:any){setError(err.message)}}
- if(!token||!profile)return <main className="main"><form className="panel login" onSubmit={login}><div className="logo">MATIG Leads</div><p className="muted">{OWNER_CREDIT}</p><h1>Team Login</h1>
+ if(!token||!profile)return <main className="main"><form className="panel login" onSubmit={login}><img className="logoImg" src="/logo.svg" alt="MATIG LeadManager"/><p className="muted">{OWNER_CREDIT}</p><h1>Team Login</h1>
    <label>Email</label><input name="email" type="email" required autoComplete="email"/><label>Password</label><input name="password" type="password" required autoComplete="current-password"/>
    {error&&<p className="error">{error}</p>}<button className="btn" type="submit">Sign In</button>
    <p className="muted">Private tool. Owner login first; team profiles are created by Admin. No public access.</p></form></main>;
- return <div className="app"><aside className="side"><div className="logo">MATIG Leads</div><div className="credit">{OWNER_CREDIT}<br/>{profile.email} • {profile.role}</div>
+ return <div className="app"><aside className="side"><img className="logoImg" src="/logo.svg" alt="MATIG LeadManager"/><div className="credit">{OWNER_CREDIT}<br/>{profile.email} • {profile.role}</div>
   <nav className="nav">{sections.map(s=><button key={s} className={section===s?'on':''} onClick={()=>setSection(s)}>{s}</button>)}</nav>
   <button className="btn ghost" onClick={async()=>{await sb?.auth.signOut();location.reload()}}>Sign Out</button></aside>
  <main className="main"><div className="top"><div><h1>{section}</h1><p className="muted">Goal: at least 1 paying ongoing client, $500+/month target.</p></div>

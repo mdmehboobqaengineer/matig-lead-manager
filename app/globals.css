@@ -1,7 +1,7 @@
 *{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#eef4f6;color:#102a43}
 .app{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
 .side{background:#fff;border-right:1px solid #dbe7ec;padding:22px;position:sticky;top:0;height:100vh;overflow:auto}
-.logo{font-size:24px;font-weight:900;color:#0f766e}.credit{font-size:12px;color:#64748b;margin:6px 0 22px}
+.logoImg{display:block;width:100%;max-width:210px;height:auto;object-fit:contain}.login .logoImg{max-width:320px;margin:0 auto 8px}.credit{font-size:12px;color:#64748b;margin:6px 0 22px}
 .nav button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:11px 12px;border-radius:10px;cursor:pointer;font-weight:600}
 .nav button.on{background:#ccfbf1;color:#115e59}
 .main{padding:26px;max-width:1280px;width:100%;margin:0 auto;min-width:0}

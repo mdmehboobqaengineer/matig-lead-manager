@@ -1,1 +1,1 @@
-import './globals.css';export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en"><body>{children}</body></html>}
+import './globals.css';import type {Metadata} from 'next';export const metadata:Metadata={title:'MATIG LeadManager',description:'Lead management by Muhammad Mehboob - Project Manager',icons:{icon:[{url:'/icon.svg',type:'image/svg+xml'}],apple:'/icon.svg'}};export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en"><body>{children}</body></html>}
