@@ -35,7 +35,7 @@ export default function Home(){
   <nav className="nav">{sections.map(s=><button key={s} className={section===s?'on':''} onClick={()=>setSection(s)}>{s}</button>)}</nav>
   <button className="btn ghost" onClick={async()=>{await sb?.auth.signOut();location.reload()}}>Sign Out</button></aside>
  <main className="main"><div className="top"><div><h1>{section}</h1><p className="muted">Goal: at least 1 paying ongoing client, $500+/month target.</p></div>
-  <button className="btn" onClick={()=>setSection('Add Lead')}>+ Add Lead</button></div>
+{(section==='Leads'||section==='Add Lead')&&<button className="btn" onClick={()=>setSection('Add Lead')}>+ Add Lead</button>}</div>
   {error&&<p className="error">{error}</p>}{notice&&<p className="pill">{notice}</p>}
   {(section==='Dashboard'||section==='Leads'||section==='Approval Queue')&&<>
    {section==='Dashboard'&&<div className="cards"><div className="card"><div className="num">{stats.total}</div><div className="muted">Total leads in database</div></div>
@@ -50,7 +50,7 @@ export default function Home(){
    <label>Pain evidence</label><textarea name="pain"/><label>Contact</label><input name="contact"/><button className="btn">Save Lead</button></form>}
   {section==='Sent / Replies'&&<div className="panel"><h2>Replies inbox</h2><p className="muted">Zoho/Google replies sync here after OAuth connect. Declined leads stop follow-ups.</p>{leads.filter(l=>['sent','replied','declined'].includes(l.status)).map(l=><p key={l.id}><b>{l.company}</b> <span className="pill">{l.status}</span></p>)}</div>}
   {section==='Follow-ups'&&<div className="panel"><h2>Follow-ups</h2><p>Day 3 and Day 7 drafts prepared automatically. Approval required before every send.</p></div>}
-  {section==='Meetings'&&<div className="panel"><h2>Meetings &amp; deadlines</h2><p className="muted">Book client meetings, track conversation, deadline reminders.</p><input type="datetime-local"/><button className="btn">Book Meeting</button></div>}
+  {section==='Meetings'&&<Meetings leads={leads} api={api} setNotice={setNotice} setError={setError}/>}
   {section==='Team & Permissions'&&<div className="panel"><h2>Team</h2>{['Admin — full access','Semi-Admin — review all, cannot edit design/settings','Manager — assign, approve, send','Employee — assigned leads only'].map(r=><p key={r}><span className="pill">{r}</span></p>)}
    <label>Create profile email</label><input placeholder="team@matigtechnologix.online"/><label>Role</label><select><option>Employee</option><option>Manager</option><option>Semi-Admin</option><option>Admin</option></select>
    <button className="btn" onClick={()=>setNotice('Admin creates Auth user in Supabase, then profile row with role. Invite email flow next.')}>Create &amp; Invite</button>
@@ -75,4 +75,29 @@ function LeadPanel({leads,selected,setSelected,update,sender,setSender,count,set
   {selected.status!=='approved'?<button className="btn" onClick={()=>setCount(5)}>{count?`Confirm approve in ${count}s — tap Edit to cancel`:'Approve'}</button>
   :<button className="btn" onClick={async()=>{try{const j=await api('/api/send',{method:'POST',body:JSON.stringify({leadId:selected.id,sender})});setNotice(j.testMode?`Test sent only to ${j.to}`:'Sent')}catch(e:any){setError(e.message)}}}>Send via Zoho</button>}</div>
   <p className="muted">Send unlocks only after approval. Until DKIM + exact go, send is test-only to Mehboob inbox. Reply/follow-up show on this lead.</p></div></div>
+}
+
+function Meetings({leads,api,setNotice,setError}:any){
+ const[items,setItems]=useState<any[]>([]);const[providers,setProviders]=useState<any[]>([]);
+ async function load(){try{const j=await api('/api/meetings');setItems(j.meetings);setProviders(j.providers)}catch(e:any){setError(e.message)}}
+ useEffect(()=>{load()},[]);
+ async function book(e:any){e.preventDefault();const f=new FormData(e.target);
+  try{await api('/api/meetings',{method:'POST',body:JSON.stringify({type:'book',leadId:f.get('leadId'),title:f.get('title'),provider:f.get('provider'),link:f.get('link'),startsAt:new Date(String(f.get('startsAt'))).toISOString(),deadlineAt:f.get('deadlineAt')?new Date(String(f.get('deadlineAt'))).toISOString():null,notes:f.get('notes')})});
+  setNotice('Meeting booked and tracked. Deadline reminder set.');load()}catch(err:any){setError(err.message)}}
+ return <div className="grid"><form className="panel" onSubmit={book}><h2>Book Client Meeting</h2>
+  <label>Client / Lead</label><select name="leadId"><option value="">Select lead</option>{leads.slice(0,200).map((l:Lead)=><option key={l.id} value={l.id}>{l.company}</option>)}</select>
+  <label>Title</label><input name="title" placeholder="Discovery / trial discussion"/>
+  <label>Meeting tool</label><select name="provider"><option>Google Meet</option><option>Zoom</option><option>Microsoft Teams</option><option>Phone</option></select>
+  <label>Meeting link</label><input name="link" placeholder="Paste Meet / Zoom / Teams link"/>
+  <label>Starts</label><input name="startsAt" type="datetime-local" required/>
+  <label>Deadline / reminder</label><input name="deadlineAt" type="datetime-local"/>
+  <label>Notes</label><textarea name="notes"/><button className="btn">Book Meeting</button>
+  <h3>Calendar Integrations</h3>{providers.map((p:any)=><p key={p.provider}><span className="pill">{p.label}: {p.connected?'Connected':'Connect in Integrations (official OAuth)'}</span></p>)}
+ </form><div className="panel"><h2>Upcoming &amp; Tracking</h2>
+  {items.length===0&&<p className="muted">No meetings booked yet.</p>}
+  {items.map((m:any)=><div className="lead" key={m.id}><b>{m.title}</b> <span className="pill">{m.status}</span>
+   <div className="muted">{m.leads?.company||''} • {m.starts_at?new Date(m.starts_at).toLocaleString():''}</div>
+   <div className="muted">Deadline: {m.deadline_at?new Date(m.deadline_at).toLocaleString():'-'} • {m.notes||''}</div>
+   <div className="row">{['done','cancelled','rescheduled'].map(s=><button key={s} className="btn ghost" onClick={async()=>{await api('/api/meetings',{method:'POST',body:JSON.stringify({type:'status',id:m.id,status:s})});load()}}>{s}</button>)}</div></div>)}
+ </div></div>
 }

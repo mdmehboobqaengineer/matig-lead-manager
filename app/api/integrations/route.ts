@@ -7,4 +7,7 @@ export async function GET(){return NextResponse.json({integrations:[
  {provider:'instagram',label:'Instagram',connected:false,method:'official OAuth'},
  {provider:'website',label:'Website / Portfolio',connected:true,method:'portfolio form to Zoho verified'},
  {provider:'hunter',label:'Hunter / Apollo',connected:false,method:'API key in secure env only'},
+ {provider:'google_calendar',label:'Google Calendar + Meet',connected:!!process.env.GOOGLE_CALENDAR_ACCESS_TOKEN,method:'official OAuth'},
+ {provider:'zoom',label:'Zoom',connected:!!process.env.ZOOM_ACCESS_TOKEN,method:'official OAuth'},
+ {provider:'teams',label:'Microsoft Teams',connected:!!process.env.TEAMS_ACCESS_TOKEN,method:'official OAuth'},
  {provider:'sheets',label:'Google Sheets',connected:true,method:'Sprint Tracker import source'}]})}

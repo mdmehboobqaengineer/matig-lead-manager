@@ -44,5 +44,5 @@ create policy "own profile read" on profiles for select to authenticated using(i
 -- Secret tracking: ONLY owner_secret can read. Team can insert own heartbeat, cannot read any.
 create policy "activity insert own" on activity_logs for insert to authenticated with check(profile_id=auth.uid());
 create policy "activity owner read" on activity_logs for select to authenticated using(public.is_owner_secret());
-insert into integrations(provider) values('zoho'),('google'),('linkedin'),('facebook'),('instagram'),('website'),('hunter'),('apollo'),('sheets') on conflict(provider) do nothing;
+insert into integrations(provider) values('zoho'),('google'),('linkedin'),('facebook'),('instagram'),('website'),('hunter'),('apollo'),('sheets'),('google_calendar'),('zoom'),('teams') on conflict(provider) do nothing;
 insert into email_accounts(provider,email) values('zoho','mehboob@matigtechnologix.online') on conflict(email) do nothing;
