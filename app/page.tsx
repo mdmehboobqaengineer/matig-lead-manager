@@ -129,25 +129,29 @@ export default function Home(){
      <button className="btn big" type="submit" disabled={busy}>{busy?'Signing in…':'Sign In'}</button>
      <p className="muted center">Private tool. Team profiles are created by Admin. No public access.</p>
    </form></main>;
- return <div className="app">
- <header className={'topNav'+(navOpen?'':' navCollapsed')}>
+ return <div className={'app simpleApp'+(navOpen?' navExpanded':' navDotsOnly')}>
+ <aside className="sideNav">
   <div className="brandBlock">
    <button type="button" className="navToggle" onClick={()=>setNavOpen(!navOpen)} aria-expanded={navOpen} aria-controls="featuresNav"
-    aria-label={navOpen?'Hide features menu':'Show features menu'} title={navOpen?'Hide features':'Show features'}>
-    <span aria-hidden="true">{navOpen?'×':'☰'}</span><span className="navToggleText">{navOpen?'Hide':'Features'}</span>
+    aria-label={navOpen?'Collapse features menu':'Expand features menu'} title={navOpen?'Collapse menu':'Expand menu'}>
+    <span aria-hidden="true">{navOpen?'‹':'›'}</span>
    </button>
-   <img className="logoImg" src="/logo.svg" alt="MATIG LeadManager"/><span className="credit">{OWNER_CREDIT}</span></div>
-  {navOpen&&<nav id="featuresNav" className="nav" aria-label="LeadManager sections">{sections.map(s=><button key={s} className={section===s?'on':''} onClick={()=>{setSection(s);setPreview(false)}}><span className="navIcon">{icons[s]}</span>{s}
-    {s==='Approval Queue'&&stats.waiting>0&&<span className="badge">{stats.waiting}</span>}</button>)}</nav>}
+   <img className="logoImg" src="/logo.svg" alt="MATIG LeadManager"/></div>
+  <nav id="featuresNav" className="nav dotNav" aria-label="LeadManager sections">{sections.map(s=><button key={s} className={section===s?'on':''} title={s} onClick={()=>{setSection(s);setPreview(false)}}><span className="dot" aria-hidden="true"/><span className="navLabel">{s}</span>
+    {s==='Approval Queue'&&stats.waiting>0&&<span className="badge">{stats.waiting}</span>}</button>)}</nav>
+  <div className="sideFoot"><span className="credit">{OWNER_CREDIT}</span></div>
+ </aside>
+ <div className="contentWrap">
+ <header className="simpleTop">
   <div className="topTools">
-   <div className="globalSearch"><span aria-hidden="true">⌕</span><input value={query} placeholder="Search leads, companies…" aria-label="Search leads" onChange={e=>{setQuery(e.target.value);setPreview(false);if(!['Leads','Approval Queue'].includes(section))setSection('Leads')}}/></div>
-   {(section==='Leads'||section==='Add Lead')&&<button className="btn addLeadBtn" onClick={()=>setSection('Add Lead')}>+ Add Lead</button>}
+   <div className="globalSearch"><span aria-hidden="true">⌕</span><input value={query} placeholder="Search leads" aria-label="Search leads" onChange={e=>{setQuery(e.target.value);setPreview(false);if(!['Leads','Approval Queue'].includes(section))setSection('Leads')}}/></div>
+   {(section==='Leads'||section==='Add Lead'||section==='Dashboard')&&<button className="btn addLeadBtn" onClick={()=>setSection('Add Lead')}>+ New lead</button>}
    <div className="userChip">{profile.avatar_url?<img className="avatar avatarImg" src={profile.avatar_url} alt="Profile picture"/>:<span className="avatar">{(profile.full_name||profile.email||'M').slice(0,1).toUpperCase()}</span>}
    <span><b>{profile.full_name||'Team member'}</b><small>{profile.title?profile.title+' • ':''}{profile.role.replace('_',' ')}</small></span></div>
    <button className="btn ghost signOut" onClick={async()=>{await sb?.auth.signOut();tokenRef.current='';setToken('');setProfile(null)}}>Sign Out</button>
   </div>
  </header>
- <main className="main">{!preview&&<div className="top"><div><p className="eyebrow">MATIG LeadManager</p><h1>{section}</h1><p className="muted">Goal: at least 1 paying ongoing client, $500+/month target. {saveState&&<span className="saveState">{saveState}</span>}</p></div>
+ <main className="main">{!preview&&<div className="top"><div><p className="dateLine">{new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</p><h1>{section}</h1><p className="muted">Goal: at least 1 paying ongoing client, $500+/month target. {saveState&&<span className="saveState">{saveState}</span>}</p></div>
 {section==='Approval Queue'&&stats.waiting>0&&<button className="btn" onClick={()=>setCountAll(5)}>{countAll?`Approve all in ${countAll}s — tap again to cancel`:`Approve All (${stats.waiting})`}</button>}</div>}
   {error&&<p className="error">{error} <button className="linkBtn" onClick={()=>setError('')}>dismiss</button></p>}
   {notice&&<p className="notice">{notice} <button className="linkBtn" onClick={()=>setNotice('')}>dismiss</button></p>}
@@ -210,7 +214,7 @@ export default function Home(){
   {section==='Integrations'&&<Integrations/>}
   {section==='Settings'&&<Settings key={profile.id} profile={profile} sb={sb} saveProfile={saveProfile} setNotice={setNotice} setError={setError}/>}
   {section==='Feedback / Bugs'&&<Feedback api={api} items={feedback} setItems={setFeedback} setNotice={setNotice} setError={setError}/>}
- </main></div>
+ </main></div></div>
 }
 function Feedback({api,items,setItems,setNotice,setError}:any){
  const[text,setText]=useState('');const[kind,setKind]=useState('bug');
