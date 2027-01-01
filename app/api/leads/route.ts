@@ -6,7 +6,7 @@ export async function GET(req:Request){
   const assignedOnly=!!(a.profile.permissions&&a.profile.permissions.assigned_only)&&a.profile.role!=='admin'&&!a.profile.is_owner_secret;
   let lq=a.db.from('leads').select('*').order('score',{ascending:false}).limit(1000);
   if(assignedOnly)lq=lq.eq('assigned_reviewer',a.profile.id);
-  const {data:leads,error}=await lq;
+  let {data:leads,error}=await lq; if(!['admin','super_admin'].includes(a.profile.role)&&!a.profile.is_owner_secret)leads=(leads||[]).filter((l:any)=>!l.deleted_at);
   if(error) return NextResponse.json({ok:false,error:error.message},{status:500});
   const leadIds=new Set((leads||[]).map((l:any)=>l.id));
   const {data:allDrafts}=await a.db.from('drafts').select('*');
@@ -38,7 +38,7 @@ export async function POST(req:Request){
     return NextResponse.json({ok:true,feedback:data});
   }
   if(body.type==='feature_request'){
-    const {data,error}=await a.db.from('feature_requests').insert({requester_id:a.profile.id,title:String(body.title||'').trim(),details:String(body.details||'').trim(),status:'pending'}).select().single();
+    const title=String(body.title||'').trim();const details=String(body.details||'').trim();if(!title||!details)return NextResponse.json({ok:false,error:'Select feature and write message first'},{status:400});const {data:exist}=await a.db.from('feature_requests').select('*').eq('requester_id',a.profile.id).eq('title',title).eq('status','pending').maybeSingle();if(exist)return NextResponse.json({ok:true,featureRequest:exist,duplicate:true});const {data,error}=await a.db.from('feature_requests').insert({requester_id:a.profile.id,title,details,status:'pending'}).select().single();
     if(error)return NextResponse.json({ok:false,error:error.message},{status:500}); return NextResponse.json({ok:true,featureRequest:data});
   }
   if(body.type==='feature_decision'){
@@ -55,12 +55,30 @@ export async function POST(req:Request){
     if(!lead)return NextResponse.json({ok:false,error:'Lead not found'},{status:404});
     const assignedOnly2=!!(a.profile.permissions&&a.profile.permissions.assigned_only)&&a.profile.role!=='admin'&&!a.profile.is_owner_secret;
     if(assignedOnly2&&lead.assigned_reviewer!==a.profile.id&&!(a.profile.permissions&&a.profile.permissions.email_access))return NextResponse.json({ok:false,error:'Only assigned leads'},{status:403});
-    const {data,error}=await a.db.from('internal_notes').insert({lead_id:body.leadId,author_id:a.profile.id,assigner_id:lead.assigned_reviewer||a.profile.id,context:body.context||'lead',body:text}).select().single();
+    const {data,error}=await a.db.from('internal_notes').insert({lead_id:body.leadId,author_id:a.profile.id,assigner_id:lead.assigned_reviewer||a.profile.id,context:body.context||'lead',body:text,visibility:body.visibility||'assigner_admin',visible_to:body.visibleTo||null}).select().single();
     if(error)return NextResponse.json({ok:false,error:error.message},{status:500});
     return NextResponse.json({ok:true,note:data});
   }
+  if(body.type==='urgent_research'){
+    const patch:any={}; if(body.action==='request')patch.urgent_research_status='requested';
+    if(body.action==='approve'){if(!['admin','super_admin'].includes(a.profile.role))return NextResponse.json({ok:false,error:'Admin/SuperAdmin only'},{status:403});patch.urgent_research_status='approved_researching'}
+    const {data,error}=await a.db.from('leads').update(patch).eq('id',body.leadId).select().single(); if(error)return NextResponse.json({ok:false,error:error.message},{status:500}); return NextResponse.json({ok:true,lead:data});
+  }
+  if(body.type==='delete_request'){
+    const {data,error}=await a.db.from('leads').update({delete_requested_by:a.profile.id,delete_admin_approved:false,delete_super_approved:false}).eq('id',body.leadId).select().single(); if(error)return NextResponse.json({ok:false,error:error.message},{status:500}); return NextResponse.json({ok:true,lead:data,message:'Delete request sent. Admin and SuperAdmin both must approve.'});
+  }
+  if(body.type==='delete_approve'){
+    if(!['admin','super_admin'].includes(a.profile.role)&&!a.profile.is_owner_secret)return NextResponse.json({ok:false,error:'Admin/SuperAdmin only'},{status:403});
+    const {data:lead}=await a.db.from('leads').select('*').eq('id',body.leadId).maybeSingle(); if(!lead)return NextResponse.json({ok:false,error:'Lead not found'},{status:404});
+    const patch:any={}; if(a.profile.role==='admin'||a.profile.is_owner_secret)patch.delete_admin_approved=true; if(a.profile.role==='super_admin')patch.delete_super_approved=true;
+    if((lead.delete_admin_approved||patch.delete_admin_approved)&&(lead.delete_super_approved||patch.delete_super_approved))patch.deleted_at=new Date().toISOString();
+    const {data,error}=await a.db.from('leads').update(patch).eq('id',body.leadId).select().single(); if(error)return NextResponse.json({ok:false,error:error.message},{status:500}); return NextResponse.json({ok:true,lead:data});
+  }
   if(body.type==='create'){
-    const {data,error}=await a.db.from('leads').insert({company:body.company,website:body.website,country:body.country,service:body.service,pain_evidence:body.pain,contact:body.contact,source:'Manual',status:'new',added_by:'Muhammad Mehboob - Project Manager'}).select().single();
+    let website=String(body.website||'').trim(); if(website&&!/^https?:\/\//i.test(website))website='https://'+website;
+    if(website){try{const u=new URL(website);if(!u.hostname.includes('.'))throw new Error('bad');const r=await fetch(website,{method:'GET',redirect:'follow',signal:AbortSignal.timeout(8000)});if(r.status>=400)throw new Error('Website not reachable: '+r.status)}catch(e:any){return NextResponse.json({ok:false,error:'Website link check failed. Enter real existing website.'},{status:400})}}
+    const researched=body.leadType==='researched';
+    const {data,error}=await a.db.from('leads').insert({company:body.company,website,country:body.country||null,service:body.service||null,score:Number(body.score||0),pain_evidence:body.pain||null,contact:body.contact||null,decision_maker:body.decisionMaker||null,source:body.source||'Manual',status:researched?'researched':'new',added_by:'Muhammad Mehboob - Project Manager'}).select().single();
     if(error) return NextResponse.json({ok:false,error:error.message},{status:500});
     await a.db.from('activity_logs').insert({profile_id:a.profile.id,action:'lead_create',entity:'lead',entity_id:data.id});
     return NextResponse.json({ok:true,lead:data});

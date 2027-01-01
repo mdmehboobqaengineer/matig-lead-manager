@@ -2,9 +2,9 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Lead,Profile,OWNER_CREDIT} from '../lib/types';
 import {browserClient} from '../lib/supabase';
-const sections=['Dashboard','Leads','Add Lead','Approval Queue','Sent / Replies','Follow-ups','Meetings','Team & Permissions','Integrations','Feedback / Bugs','Feature Requests','Settings'];
+const sections=['Dashboard','Leads','Add Lead','Approval Queue','Sent / Replies','Follow-ups','Meetings','Team & Permissions','Integrations','Feedback / Bugs','Feature Requests','Deleted Leads','Settings'];
 const icons:Record<string,string>={'Dashboard':'◈','Leads':'◎','Add Lead':'+','Approval Queue':'✓','Sent / Replies':'✉','Follow-ups':'↻','Meetings':'◷','Team & Permissions':'⚿','Integrations':'⬡','Feedback / Bugs':'⚑','Settings':'⚙'};
-function mapLead(r:any,drafts:any[]):Lead{const d=drafts.find((x:any)=>x.lead_id===r.id);return{id:r.id,company:r.company,website:r.website||'',country:r.country||'',service:r.service||'',score:r.score||0,status:r.status,pain:r.pain_evidence||'',contact:r.contact||'',source:r.source||'',addedBy:r.added_by||OWNER_CREDIT,reviewer:r.reviewer_name||'',draft:d?.body||'',draftSubject:d?.subject||''}}
+function mapLead(r:any,drafts:any[]):Lead{const d=drafts.find((x:any)=>x.lead_id===r.id);return{id:r.id,company:r.company,website:r.website||'',country:r.country||'',service:r.service||'',score:r.score||0,status:r.status,pain:r.pain_evidence||'',contact:r.contact||'',source:r.source||'',addedBy:r.added_by||OWNER_CREDIT,reviewer:r.reviewer_name||'',draft:d?.body||'',draftSubject:d?.subject||'',createdAt:r.created_at,urgent:r.urgent_research_status||'none',deletedAt:r.deleted_at,deleteRequestedBy:r.delete_requested_by,decisionMaker:r.decision_maker||''}}
 const UI_KEY='matig-leadmanager-ui';
 export default function Home(){
  const [sb,setSb]=useState<any>(null);const [booting,setBooting]=useState(true);const [configured,setConfigured]=useState(true);
@@ -95,7 +95,7 @@ export default function Home(){
    const t=data.session?.access_token||'';tokenRef.current=t;setToken(t);
    try{await load(t);sessionStorage.setItem('matig-session-open','1');accessEvent('login_success',{email},t)}catch(err:any){setError(err.message)}}
  async function addLead(e:any){e.preventDefault();const f=new FormData(e.target);setBusy(true);
-   try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'create',company:f.get('company'),website:f.get('website'),country:f.get('country'),service:f.get('service'),pain:f.get('pain'),contact:f.get('contact')})});
+   try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'create',leadType:f.get('leadType'),company:f.get('company'),website:f.get('website'),country:f.get('country'),service:f.get('service'),score:f.get('score'),pain:f.get('pain'),contact:f.get('contact'),decisionMaker:f.get('decisionMaker'),source:f.get('source')})});
    const lead=mapLead(j.lead,[]);setLeads([lead,...leads]);setSelected(lead);setSection('Leads');markSaved()}catch(err:any){setError(err.message)}setBusy(false)}
  async function saveProfile(patch:any){
    const r=await fetch('/api/profile',{method:'PATCH',headers:{'content-type':'application/json',authorization:`Bearer ${tokenRef.current}`},body:JSON.stringify(patch)});
@@ -198,22 +198,27 @@ export default function Home(){
    <LeadPanel leads={section==='Approval Queue'?filtered.filter(l=>['draft_ready','assigned','approved'].includes(l.status)):filtered} page={page} setPage={setPage} total={leads.length}
     selected={selected} setSelected={setSelected} preview={preview} setPreview={setPreview} update={persist} editDraft={editDraft} sender={sender} setSender={setSender} count={count} setCount={setCount} api={api} markSaved={markSaved} setError={setError} saveState={saveState} team={team} notes={notes} setNotes={setNotes}/></>}
   {section==='Add Lead'&&<form className="panel formGrid" onSubmit={addLead}>
+   <div className="span2"><label>Add Lead Type *</label><select name="leadType"><option value="new">New Lead</option><option value="researched">Researched Lead</option></select></div>
    <div><label>Company *</label><input name="company" required placeholder="Company name"/></div>
-   <div><label>Website *</label><input name="website" required placeholder="https://…"/></div>
-   <div><label>Country</label><input name="country" placeholder="USA / UK / Australia…"/></div>
-   <div><label>Service</label><select name="service"><option>Customer Support</option><option>QA</option><option>Web Development</option><option>Social Media</option><option>Lead Generation</option><option>Graphic Design</option><option>Digital Marketing</option><option>White-label</option></select></div>
-   <div className="span2"><label>Pain evidence</label><textarea name="pain" rows={3} placeholder="Exact complaint / growth signal with date"/></div>
-   <div className="span2"><label>Contact</label><input name="contact" placeholder="Public email / decision-maker"/></div>
-   <button className="btn" disabled={busy}>{busy?'Saving…':'Save Lead to Database'}</button></form>}
+   <div><label>Website * (auto checked)</label><input name="website" required placeholder="https://example.com"/></div>
+   <div><label>Country</label><select name="country"><option value="">Select country</option>{['United States','United Kingdom','Australia','Canada','Germany','France','Netherlands','UAE','Pakistan','Other'].map(c=><option key={c}>{c}</option>)}</select></div>
+   <div><label>Service (optional, auto after research)</label><select name="service"><option value="">Auto select after research</option><option>Customer Support</option><option>QA</option><option>Web Development</option><option>Social Media</option><option>Lead Generation</option><option>Graphic Design</option><option>Digital Marketing</option><option>White-label</option></select></div>
+   <div><label>Score (researched only)</label><input name="score" type="number" min="0" max="100" placeholder="Auto suggested after research"/></div>
+   <div><label>Source</label><select name="source"><option>Manual</option><option>Meta Ad Library</option><option>LinkedIn</option><option>Facebook</option><option>Website</option><option>Referral</option></select></div>
+   <div><label>Decision maker</label><input name="decisionMaker" placeholder="Name + role"/></div>
+   <div><label>Contact email</label><input name="contact" placeholder="Public business email"/></div>
+   <div className="span2"><label>Pain evidence (simple clear words)</label><textarea name="pain" rows={3} placeholder="Main problem, proof, date/source. Leave blank for New Lead research."/></div>
+   <button className="btn" disabled={busy}>{busy?'Checking website & saving…':'Add Lead'}</button></form>}
   {section==='Sent / Replies'&&<div className="panel"><h2>Replies inbox</h2><p className="muted">All business email sent/reply access for permitted team. Open lead to add internal note on sent/reply. Declined leads stop follow-ups.</p>
    {leads.filter(l=>['sent','replied','declined'].includes(l.status)).length===0&&<p className="muted">Nothing sent yet.</p>}
-   {leads.filter(l=>['sent','replied','declined'].includes(l.status)).map(l=><p key={l.id}><b>{l.company}</b> <span className={'pill st-'+l.status}>{l.status}</span></p>)}</div>}
+   {leads.filter(l=>['sent','replied','declined','approved'].includes(l.status)).map(l=><div key={l.id} style={{borderTop:'1px solid #eef1f4',padding:'10px 0'}}><b>{l.company}</b> <span className={'pill st-'+l.status}>{l.status}</span><p className='muted'>From business email: mehboob@matigtechnologix.online / Saqib / Komal • To: {l.contact||l.company}</p><p><b>{l.draftSubject||'No subject'}</b></p><p>{l.draft||'Message body will show after send/reply sync.'}</p></div>)}</div>}
   {section==='Follow-ups'&&<div className="panel"><h2>Follow-ups</h2><p>Day 3 and Day 7 drafts prepared automatically. Approval required before every send.</p></div>}
   {section==='Meetings'&&<Meetings leads={leads} api={api} markSaved={markSaved} setError={setError}/>}
   {section==='Team & Permissions'&&<Team api={api} profile={profile} team={team} setTeam={setTeam} markSaved={markSaved} setError={setError} activity={activity} setActivity={setActivity}/>}
   {section==='Integrations'&&<Integrations/>}
   {section==='Settings'&&<Settings key={profile.id} profile={profile} sb={sb} saveProfile={saveProfile} markSaved={markSaved} setError={setError}/>}
   {section==='Feature Requests'&&<FeatureRequests api={api} items={featureRequests} setItems={setFeatureRequests} team={team} profile={profile} markSaved={markSaved} setError={setError}/>}
+  {section==='Deleted Leads'&&<div className='panel'><h2>Deleted Leads</h2><p className='muted'>Only Admin and SuperAdmin can see deleted leads. Requester cannot recover.</p>{leads.filter((l:any)=>l.deletedAt).map((l:any)=><p key={l.id}><b>{l.company}</b> deleted {new Date(l.deletedAt).toLocaleString()}</p>)}</div>}
   {section==='Feedback / Bugs'&&<Feedback api={api} items={feedback} setItems={setFeedback} markSaved={markSaved} setError={setError}/>}
  </main></div></div>
 }
@@ -298,7 +303,7 @@ function Feedback({api,items,setItems,markSaved,setError}:any){
 }
 function Integrations(){const[items,setItems]=useState<any[]>([]);useEffect(()=>{fetch('/api/integrations').then(r=>r.json()).then(j=>setItems(j.integrations||[]))},[]);
  return <div className="cards">{items.map(x=><div className="card" key={x.provider}><b>{x.label}</b><p className="muted">{x.method}</p><span className={'pill '+(x.connected?'st-approved':'')}>{x.connected?'Connected':'Not connected'}</span></div>)}</div>}
-function LeadPanel({leads,selected,setSelected,preview,setPreview,update,editDraft,sender,setSender,count,setCount,api,markSaved,setError,saveState,page,setPage,total,team,notes,setNotes}:any){const[noteText,setNoteText]=useState('');
+function LeadPanel({leads,selected,setSelected,preview,setPreview,update,editDraft,sender,setSender,count,setCount,api,markSaved,setError,saveState,page,setPage,total,team,notes,setNotes}:any){const[noteText,setNoteText]=useState('');const[noteVis,setNoteVis]=useState('assigner_admin');const[noteTo,setNoteTo]=useState('');
  const perPage=25;const pages=Math.max(1,Math.ceil(leads.length/perPage));const cur=Math.min(page||1,pages);
  const rows=leads.slice((cur-1)*perPage,cur*perPage);
  const initials=(n:string)=>n.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'L';
@@ -380,7 +385,7 @@ function LeadPanel({leads,selected,setSelected,preview,setPreview,update,editDra
      {timeline.map((t,i)=><div className={'timelineItem '+(t.done?'done':'')} key={t.title}>
       <span className="timelineIcon">{t.icon}</span>
       <div><b>{t.title}</b><p>{t.text}</p></div>
-      <small>{i===0?'Step 1':i===1?'Step 2':i===2?'Step 3':'Step 4'}</small>
+      <small>Step {i+1}<br/>{new Date(selected.createdAt||Date.now()).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</small>
      </div>)}
     </div>
    </section>
@@ -388,7 +393,7 @@ function LeadPanel({leads,selected,setSelected,preview,setPreview,update,editDra
    <section className="crmCard painCard">
     <div className="crmCardHead"><span className="crmCardIcon warn">◎</span><div><h3>Pain Evidence</h3><p>Why this lead, in their customers' words</p></div>
      <span className="evidenceTag">{selected.score>=85?'High signal':'Research signal'}</span></div>
-    {selected.pain?<div className="painQuote"><span aria-hidden="true">“</span><p className="painText">{selected.pain}</p></div>
+    {selected.pain?<div className="painQuote"><span aria-hidden="true">“</span><p className="painText">{selected.pain.length>260?selected.pain.slice(0,260)+'…':selected.pain}</p></div>
      :<p className="muted">No pain evidence recorded yet. Add exact customer evidence before outreach.</p>}
     <div className="painFoot"><span>Source: {selected.source||'—'}</span><span>Score {selected.score}/100</span></div>
    </section>
@@ -408,9 +413,11 @@ function LeadPanel({leads,selected,setSelected,preview,setPreview,update,editDra
     <div className="crmActions">
      <button className="btn ghost" onClick={()=>setCount(0)}>Edit / Cancel</button>
      {selected.status!=='approved'
-      ?<button className="btn" onClick={()=>setCount(count?0:5)}>{count?`Confirm approve in ${count}s — tap to cancel`:'Approve draft →'}</button>
+      ?<button className="btn" disabled={!selected.draft||!selected.draftSubject} title={!selected.draft?'Add draft first':''} onClick={()=>setCount(count?0:5)}>{count?`Confirm approve in ${count}s — tap to cancel`:'Approve draft →'}</button>
       :<button className="btn" onClick={async()=>{try{const j=await api('/api/send',{method:'POST',body:JSON.stringify({leadId:selected.id,sender})});markSaved(j.testMode?'Test sent ✓':'Sent ✓')}catch(e:any){setError(e.message)}}}>Send via Zoho →</button>}
     </div>
+    <div className="crmActions"><button className="btn ghost" onClick={async()=>{try{await api('/api/leads',{method:'POST',body:JSON.stringify({type:'urgent_research',leadId:selected.id,action:'request'})});markSaved('Urgent research requested. Admin/SuperAdmin notified in tool ✓')}catch(e:any){setError(e.message)}}}>Urgent Research</button>
+<button className="btn ghost" onClick={async()=>{if(!confirm('Delete request will go to Admin and SuperAdmin. Both must approve.'))return;try{await api('/api/leads',{method:'POST',body:JSON.stringify({type:'delete_request',leadId:selected.id})});markSaved('Delete request sent ✓')}catch(e:any){setError(e.message)}}}>Request Delete</button></div>
     <p className="muted draftNote">Approval uses a 5-second safety timer. Until DKIM + exact go, send is test-only to Mehboob inbox.</p>
    </section>
 
@@ -427,37 +434,19 @@ function LeadPanel({leads,selected,setSelected,preview,setPreview,update,editDra
 
    <section className="crmCard"><div className="crmCardHead"><span className="crmCardIcon">✎</span><div><h3>Internal Notes</h3><p>Only assigner and Admin can read</p></div></div>
     {(notes||[]).filter((n:any)=>n.lead_id===selected.id).map((n:any)=><p key={n.id}><b>{n.context}</b>: {n.body}<br/><small className="muted">{new Date(n.created_at).toLocaleString()}</small></p>)}
-    <textarea rows={3} value={noteText} onChange={e=>setNoteText(e.target.value)} placeholder="Write internal note for assigner/Admin only"/>
-    <button className="btn" onClick={async()=>{try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'internal_note',leadId:selected.id,context:'lead',body:noteText})});setNotes([j.note,...(notes||[])]);setNoteText('');markSaved('Note saved ✓')}catch(e:any){setError(e.message)}}}>Add Internal Note</button></section>
-   <aside className="crmCard sideCard snapshotCard">
-    <div className="crmCardHead"><span className="crmCardIcon">⬡</span><div><h3>Lead Snapshot</h3><p>All recorded details</p></div></div>
-    {detail('Status',<span className={'pill st-'+selected.status}>{selected.status.replace('_',' ')}</span>)}
-    {detail('Score',selected.score+' / 100')}
-    {detail('Service',selected.service)}
-    {detail('Country',selected.country)}
-    {detail('Source',selected.source)}
-    {detail('Website',site?<a href={site} target="_blank" rel="noreferrer">{selected.website.replace(/^https?:\/\//,'')}</a>:'—')}
-    {detail('Contact',selected.contact)}
-    {detail('Reviewer',selected.reviewer||'Unassigned')}
-    {detail('Added by',selected.addedBy)}
-    <div className="crmSteps">
-     <span className="done">1 Researched</span>
-     <span className={selected.draft?'done':''}>2 Draft</span>
-     <span className={selected.status==='approved'||selected.status==='sent'||selected.status==='replied'?'done':''}>3 Approved</span>
-     <span className={selected.status==='sent'||selected.status==='replied'?'done':''}>4 Sent</span>
-    </div>
-   </aside>
+    <label>Show note to</label><select value={noteVis} onChange={e=>setNoteVis(e.target.value)}><option value='assigner_admin'>Assigner + Admin/SuperAdmin</option><option value='public'>Public to team</option><option value='private'>Private (only me + Admin)</option><option value='specific'>Specific team member</option></select>{noteVis==='specific'&&<select value={noteTo} onChange={e=>setNoteTo(e.target.value)}><option value=''>Select team member</option>{(team||[]).map((x:any)=><option key={x.id} value={x.id}>{x.full_name||x.email}</option>)}</select>}<textarea rows={3} value={noteText} onChange={e=>setNoteText(e.target.value)} placeholder="Write internal note for assigner/Admin only"/>
+    <button className="btn" onClick={async()=>{try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'internal_note',leadId:selected.id,context:'lead',body:noteText,visibility:noteVis,visibleTo:noteTo||null})});setNotes([j.note,...(notes||[])]);setNoteText('');markSaved('Note saved ✓')}catch(e:any){setError(e.message)}}}>Add Internal Note</button></section>
   </div>
  </article>}
 }
 
 function FeatureRequests({api,items,setItems,team,profile,markSaved,setError}:any){
- const[title,setTitle]=useState('');const[details,setDetails]=useState('');const[reason,setReason]=useState<any>({});
+ const[title,setTitle]=useState('');const[details,setDetails]=useState('');const[reason,setReason]=useState<any>({});const[sending,setSending]=useState(false);
  const canDecide=['admin','super_admin'].includes(profile.role)||profile.is_owner_secret;
  return <div className="panel"><h2>Feature Requests</h2><p className="muted">Request a specific feature/task assigned to you. SuperAdmin sees it, can assign Admin to review. Admin/SuperAdmin approve or reject with reason.</p>
- <label>Feature / task title</label><input value={title} onChange={e=>setTitle(e.target.value)} placeholder="What feature do you request?"/>
+ <label>Select feature *</label><select value={title} onChange={e=>setTitle(e.target.value)}><option value=''>Select feature</option>{['Urgent Research','Internal Notes','Delete Lead','Sent / Replies','Add Lead Form','Pain Evidence','Draft Review','Team Permissions','Dashboard','Other'].map(x=><option key={x}>{x}</option>)}</select>
  <label>Details</label><textarea rows={3} value={details} onChange={e=>setDetails(e.target.value)} placeholder="Why needed, how it helps company"/>
- <button className="btn" onClick={async()=>{try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'feature_request',title,details})});setItems([j.featureRequest,...items]);setTitle('');setDetails('');markSaved('Request sent ✓')}catch(e:any){setError(e.message)}}}>Send Request</button>
+ <button className="btn" disabled={!title||!details.trim()||sending} onClick={async()=>{if(sending)return;setSending(true);try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'feature_request',title,details})});if(!j.duplicate)setItems([j.featureRequest,...items]);setTitle('');setDetails('');markSaved(j.duplicate?'Request already exists ✓':'Request sent ✓')}catch(e:any){setError(e.message)}setSending(false)}}>{sending?'Sending…':'Send Request'}</button>
  {items.map((r:any)=><div key={r.id} style={{borderTop:'1px solid #e5e7eb',padding:'12px 0'}}><b>{r.title}</b> <span className="pill">{r.status.replace('_',' ')}</span><p>{r.details}</p>
  {r.decision_reason&&<p className="muted">Reason: {r.decision_reason}</p>}
  {canDecide&&<><label>Assign Admin to review</label><select defaultValue={r.assigned_admin_id||''} onChange={async e=>{try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'feature_decision',id:r.id,assignedAdminId:e.target.value||null})});setItems(items.map((x:any)=>x.id===r.id?j.featureRequest:x));markSaved('Assigned ✓')}catch(err:any){setError(err.message)}}}>
