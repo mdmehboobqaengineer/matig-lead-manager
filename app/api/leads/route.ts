@@ -11,6 +11,7 @@ export async function GET(req:Request){
   const leadIds=new Set((leads||[]).map((l:any)=>l.id));
   const {data:allDrafts}=await a.db.from('drafts').select('*');
   const drafts=assignedOnly?(allDrafts||[]).filter((d:any)=>leadIds.has(d.lead_id)):(allDrafts||[]);
+  let featureRequests:any[]=[]; const frq=await a.db.from('feature_requests').select('*').order('created_at',{ascending:false}).limit(100); if(!frq.error)featureRequests=frq.data||[];
   let notes:any[]=[];
   const nq=await a.db.from('internal_notes').select('*').order('created_at',{ascending:false}).limit(200);
   if(!nq.error)notes=(nq.data||[]).filter((n:any)=>['admin','super_admin'].includes(a.profile.role)||a.profile.is_owner_secret||n.author_id===a.profile.id||n.assigner_id===a.profile.id);
@@ -20,7 +21,7 @@ export async function GET(req:Request){
   const tq=await a.db.from('profiles').select('id,email,full_name,role,title,avatar_url').order('created_at',{ascending:true});
   if(!tq.error)team=tq.data||[];
   else{const basic=await a.db.from('profiles').select('id,email,full_name,role').order('created_at',{ascending:true});team=basic.data||[]}
-  return NextResponse.json({ok:true,leads,drafts:drafts||[],notes,feedback:feedback||[],profile:a.profile,team},{headers:{'cache-control':'no-store'}});
+  return NextResponse.json({ok:true,leads,drafts:drafts||[],notes,featureRequests,feedback:feedback||[],profile:a.profile,team},{headers:{'cache-control':'no-store'}});
 }
 export async function POST(req:Request){
   const a=await requireProfile(req); if('error' in a) return NextResponse.json({ok:false,error:a.error},{status:a.status});
@@ -35,6 +36,18 @@ export async function POST(req:Request){
     const {data,error}=await a.db.from('feedback').insert({profile_id:a.profile.id,kind:body.kind||'bug',body:text}).select().single();
     if(error) return NextResponse.json({ok:false,error:error.message},{status:500});
     return NextResponse.json({ok:true,feedback:data});
+  }
+  if(body.type==='feature_request'){
+    const {data,error}=await a.db.from('feature_requests').insert({requester_id:a.profile.id,title:String(body.title||'').trim(),details:String(body.details||'').trim(),status:'pending'}).select().single();
+    if(error)return NextResponse.json({ok:false,error:error.message},{status:500}); return NextResponse.json({ok:true,featureRequest:data});
+  }
+  if(body.type==='feature_decision'){
+    if(!['admin','super_admin'].includes(a.profile.role)&&!a.profile.is_owner_secret)return NextResponse.json({ok:false,error:'Only Admin/SuperAdmin'},{status:403});
+    const patch:any={updated_at:new Date().toISOString()};
+    if(body.assignedAdminId!==undefined){patch.assigned_admin_id=body.assignedAdminId||null;patch.status='under_review'}
+    if(body.decision){if(!String(body.reason||'').trim())return NextResponse.json({ok:false,error:'Reason required'},{status:400});patch.status=body.decision;patch.decision_reason=body.reason;patch.decided_by=a.profile.id}
+    const {data,error}=await a.db.from('feature_requests').update(patch).eq('id',body.id).select().single();
+    if(error)return NextResponse.json({ok:false,error:error.message},{status:500}); return NextResponse.json({ok:true,featureRequest:data});
   }
   if(body.type==='internal_note'){
     const text=String(body.body||'').trim(); if(!text||!body.leadId)return NextResponse.json({ok:false,error:'Write internal note first'},{status:400});

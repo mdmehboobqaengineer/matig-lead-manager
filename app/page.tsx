@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Lead,Profile,OWNER_CREDIT} from '../lib/types';
 import {browserClient} from '../lib/supabase';
-const sections=['Dashboard','Leads','Add Lead','Approval Queue','Sent / Replies','Follow-ups','Meetings','Team & Permissions','Integrations','Feedback / Bugs','Settings'];
+const sections=['Dashboard','Leads','Add Lead','Approval Queue','Sent / Replies','Follow-ups','Meetings','Team & Permissions','Integrations','Feedback / Bugs','Feature Requests','Settings'];
 const icons:Record<string,string>={'Dashboard':'◈','Leads':'◎','Add Lead':'+','Approval Queue':'✓','Sent / Replies':'✉','Follow-ups':'↻','Meetings':'◷','Team & Permissions':'⚿','Integrations':'⬡','Feedback / Bugs':'⚑','Settings':'⚙'};
 function mapLead(r:any,drafts:any[]):Lead{const d=drafts.find((x:any)=>x.lead_id===r.id);return{id:r.id,company:r.company,website:r.website||'',country:r.country||'',service:r.service||'',score:r.score||0,status:r.status,pain:r.pain_evidence||'',contact:r.contact||'',source:r.source||'',addedBy:r.added_by||OWNER_CREDIT,reviewer:r.reviewer_name||'',draft:d?.body||'',draftSubject:d?.subject||''}}
 const UI_KEY='matig-leadmanager-ui';
@@ -12,7 +12,7 @@ export default function Home(){
  const [section,setSection]=useState('Dashboard');const [leads,setLeads]=useState<Lead[]>([]);const [selected,setSelected]=useState<Lead|null>(null);
  const [sender,setSender]=useState('mehboob@matigtechnologix.online');const [count,setCount]=useState(0);const [countAll,setCountAll]=useState(0);
  const [error,setError]=useState('');const [team,setTeam]=useState<any[]>([]);const [query,setQuery]=useState('');const [activity,setActivity]=useState<any[]>([]);
- const [feedback,setFeedback]=useState<any[]>([]);const [notes,setNotes]=useState<any[]>([]);const [saveState,setSaveState]=useState('');const [busy,setBusy]=useState(false);const [showPw,setShowPw]=useState(false);
+ const [feedback,setFeedback]=useState<any[]>([]);const [notes,setNotes]=useState<any[]>([]);const [featureRequests,setFeatureRequests]=useState<any[]>([]);const [saveState,setSaveState]=useState('');const [busy,setBusy]=useState(false);const [showPw,setShowPw]=useState(false);
  const [preview,setPreview]=useState(false);const [navOpen,setNavOpen]=useState(true);const [fStatus,setFStatus]=useState('all');const [fService,setFService]=useState('all');const [fScore,setFScore]=useState(0);const [sortBy,setSortBy]=useState('score');const [page,setPage]=useState(1);
  const saveTimer=useRef<any>(null);const pendingSave=useRef<any>(null);const savedTimer=useRef<any>(null);const lastSectionRef=useRef('');const lastLeadRef=useRef('');
  function accessEvent(event:string,extra:any={},tok=''){try{fetch('/api/access-event',{method:'POST',keepalive:true,headers:{'content-type':'application/json',...((tok||tokenRef.current)?{authorization:`Bearer ${tok||tokenRef.current}`}:{})},body:JSON.stringify({event,path:location.pathname,language:navigator.language,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,screen:`${screen.width}x${screen.height}`,...extra})}).catch(()=>{})}catch{}}
@@ -30,7 +30,7 @@ export default function Home(){
  useEffect(()=>{setPage(1)},[query,fStatus,fService,fScore,sortBy,section]);
  async function api(path:string,opts:any={}){const r=await fetch(path,{...opts,headers:{'content-type':'application/json',authorization:`Bearer ${tokenRef.current}`,...(opts.headers||{})}});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Request failed '+r.status));return j}
  async function load(tok:string){const r=await fetch('/api/leads',{headers:{authorization:`Bearer ${tok}`},cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'Load failed');
-   const ls=(j.leads||[]).map((x:any)=>mapLead(x,j.drafts||[]));setLeads(ls);setFeedback(j.feedback||[]);setNotes(j.notes||[]);setProfile(j.profile);setTeam(j.team||[]);
+   const ls=(j.leads||[]).map((x:any)=>mapLead(x,j.drafts||[]));setLeads(ls);setFeedback(j.feedback||[]);setNotes(j.notes||[]);setFeatureRequests(j.featureRequests||[]);setProfile(j.profile);setTeam(j.team||[]);
    let want='';try{want=JSON.parse(localStorage.getItem(UI_KEY)||'{}').selectedId||''}catch{}
    setSelected((prev:any)=>ls.find((l:Lead)=>l.id===(prev?.id||want))||ls[0]||null)}
  // Boot: get public Supabase config at runtime (Cloudflare env), then restore
@@ -213,6 +213,7 @@ export default function Home(){
   {section==='Team & Permissions'&&<Team api={api} profile={profile} team={team} setTeam={setTeam} markSaved={markSaved} setError={setError} activity={activity} setActivity={setActivity}/>}
   {section==='Integrations'&&<Integrations/>}
   {section==='Settings'&&<Settings key={profile.id} profile={profile} sb={sb} saveProfile={saveProfile} markSaved={markSaved} setError={setError}/>}
+  {section==='Feature Requests'&&<FeatureRequests api={api} items={featureRequests} setItems={setFeatureRequests} team={team} profile={profile} markSaved={markSaved} setError={setError}/>}
   {section==='Feedback / Bugs'&&<Feedback api={api} items={feedback} setItems={setFeedback} markSaved={markSaved} setError={setError}/>}
  </main></div></div>
 }
@@ -448,6 +449,24 @@ function LeadPanel({leads,selected,setSelected,preview,setPreview,update,editDra
    </aside>
   </div>
  </article>}
+}
+
+function FeatureRequests({api,items,setItems,team,profile,markSaved,setError}:any){
+ const[title,setTitle]=useState('');const[details,setDetails]=useState('');const[reason,setReason]=useState<any>({});
+ const canDecide=['admin','super_admin'].includes(profile.role)||profile.is_owner_secret;
+ return <div className="panel"><h2>Feature Requests</h2><p className="muted">Request a specific feature/task assigned to you. SuperAdmin sees it, can assign Admin to review. Admin/SuperAdmin approve or reject with reason.</p>
+ <label>Feature / task title</label><input value={title} onChange={e=>setTitle(e.target.value)} placeholder="What feature do you request?"/>
+ <label>Details</label><textarea rows={3} value={details} onChange={e=>setDetails(e.target.value)} placeholder="Why needed, how it helps company"/>
+ <button className="btn" onClick={async()=>{try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'feature_request',title,details})});setItems([j.featureRequest,...items]);setTitle('');setDetails('');markSaved('Request sent ✓')}catch(e:any){setError(e.message)}}}>Send Request</button>
+ {items.map((r:any)=><div key={r.id} style={{borderTop:'1px solid #e5e7eb',padding:'12px 0'}}><b>{r.title}</b> <span className="pill">{r.status.replace('_',' ')}</span><p>{r.details}</p>
+ {r.decision_reason&&<p className="muted">Reason: {r.decision_reason}</p>}
+ {canDecide&&<><label>Assign Admin to review</label><select defaultValue={r.assigned_admin_id||''} onChange={async e=>{try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'feature_decision',id:r.id,assignedAdminId:e.target.value||null})});setItems(items.map((x:any)=>x.id===r.id?j.featureRequest:x));markSaved('Assigned ✓')}catch(err:any){setError(err.message)}}}>
+ <option value="">Select Admin</option>{(team||[]).filter((x:any)=>['admin','super_admin'].includes(x.role)).map((x:any)=><option key={x.id} value={x.id}>{x.full_name||x.email} ({x.role})</option>)}</select>
+ <label>Approve / Reject reason *</label><input value={reason[r.id]||''} onChange={e=>setReason({...reason,[r.id]:e.target.value})} placeholder="Reason required"/>
+ <button className="btn" onClick={async()=>{try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'feature_decision',id:r.id,decision:'approved',reason:reason[r.id]})});setItems(items.map((x:any)=>x.id===r.id?j.featureRequest:x));markSaved('Approved ✓')}catch(err:any){setError(err.message)}}}>Approve</button>{' '}
+ <button className="btn ghost" onClick={async()=>{try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'feature_decision',id:r.id,decision:'rejected',reason:reason[r.id]})});setItems(items.map((x:any)=>x.id===r.id?j.featureRequest:x));markSaved('Rejected ✓')}catch(err:any){setError(err.message)}}}>Reject</button></>}
+ </div>)}
+ </div>
 }
 function Meetings({leads,api,markSaved,setError}:any){
  const[items,setItems]=useState<any[]>([]);const[providers,setProviders]=useState<any[]>([]);
