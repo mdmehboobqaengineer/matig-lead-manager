@@ -249,7 +249,7 @@ function Team({api,profile,team,setTeam,markSaved,setError,activity,setActivity}
    <div className="teamList">{team.map((t:any)=><div className="teamRow" key={t.id}>
     {t.avatar_url?<img className="avatar avatarImg" src={t.avatar_url} alt=""/>:<span className="avatar">{(t.full_name||t.email||'T').slice(0,1).toUpperCase()}</span>}
     <span className="teamMain"><b>{t.full_name||t.email}</b><small>{t.email}{t.title?' • '+t.title:''}</small>
-     <span className="permChips">{PERMISSIONS.filter(([k])=>t.permissions&&t.permissions[k]).map(([k,label])=><span className="pill" key={k}>{label}</span>)}</span></span>
+</span>
     {canManage
      ?<span className="teamEdit">
        <select value={t.role} disabled={t.is_owner_secret||t.id===profile.id} aria-label={'Role for '+(t.full_name||t.email)}

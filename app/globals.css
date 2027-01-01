@@ -807,3 +807,11 @@ label{font-size:12.5px;font-weight:600;color:#43536a}
 .permChips .pill{position:static;display:inline-flex;align-items:center;line-height:1.3}
 .permChecks{position:static;max-width:760px}
 .checkLabel{white-space:normal}
+
+/* Team row clean grid */
+.teamRow{display:grid!important;grid-template-columns:44px minmax(220px,1fr) minmax(320px,2fr);gap:14px;align-items:start}
+.teamEdit{display:grid!important;gap:10px;justify-items:start!important;width:100%}
+.teamEdit select{width:180px}
+.permChecks{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px 14px;width:100%}
+.checkLabel{display:flex!important;align-items:center;gap:7px;line-height:1.35}
+@media(max-width:900px){.teamRow{grid-template-columns:44px 1fr}.teamEdit{grid-column:2}}
