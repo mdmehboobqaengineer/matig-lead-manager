@@ -13,11 +13,11 @@ export const dynamic='force-dynamic';
 // team can read profiles, Admin can insert/update them). The temporary
 // password is set by Admin in the form and shared with the team member
 // directly; it is never stored in the profile row or logged.
-const ROLES=['admin','semi_admin','manager','employee'];
-const PERMISSION_KEYS=['approve','assign','send','manage_team','view_activity'];
+const ROLES=['super_admin','admin','semi_admin','manager','employee'];
+const PERMISSION_KEYS=['approve','assign','send','manage_team','view_activity','assigned_only','email_access','internal_notes'];
 const PROFILE_COLS='id,email,full_name,role,permissions,is_owner_secret,title,avatar_url,created_at';
 
-function isAdmin(a:any){return a.profile.role==='admin'||a.profile.is_owner_secret}
+function isAdmin(a:any){return ['admin','super_admin'].includes(a.profile.role)||a.profile.is_owner_secret}
 function cleanPermissions(input:any,role:string){
   const out:Record<string,boolean>={};
   const src=input&&typeof input==='object'?input:null;

@@ -3,16 +3,24 @@ import {requireProfile} from '../../../lib/auth';
 export const dynamic='force-dynamic';
 export async function GET(req:Request){
   const a=await requireProfile(req); if('error' in a) return NextResponse.json({ok:false,error:a.error},{status:a.status});
-  const {data:leads,error}=await a.db.from('leads').select('*').order('score',{ascending:false}).limit(1000);
+  const assignedOnly=!!(a.profile.permissions&&a.profile.permissions.assigned_only)&&a.profile.role!=='admin'&&!a.profile.is_owner_secret;
+  let lq=a.db.from('leads').select('*').order('score',{ascending:false}).limit(1000);
+  if(assignedOnly)lq=lq.eq('assigned_reviewer',a.profile.id);
+  const {data:leads,error}=await lq;
   if(error) return NextResponse.json({ok:false,error:error.message},{status:500});
-  const {data:drafts}=await a.db.from('drafts').select('*');
+  const leadIds=new Set((leads||[]).map((l:any)=>l.id));
+  const {data:allDrafts}=await a.db.from('drafts').select('*');
+  const drafts=assignedOnly?(allDrafts||[]).filter((d:any)=>leadIds.has(d.lead_id)):(allDrafts||[]);
+  let notes:any[]=[];
+  const nq=await a.db.from('internal_notes').select('*').order('created_at',{ascending:false}).limit(200);
+  if(!nq.error)notes=(nq.data||[]).filter((n:any)=>['admin','super_admin'].includes(a.profile.role)||a.profile.is_owner_secret||n.author_id===a.profile.id||n.assigner_id===a.profile.id);
   const {data:feedback}=await a.db.from('feedback').select('*').order('created_at',{ascending:false}).limit(50);
   // Team list for the Assign reviewer dropdown: every created user shows.
   let team:any[]=[];
   const tq=await a.db.from('profiles').select('id,email,full_name,role,title,avatar_url').order('created_at',{ascending:true});
   if(!tq.error)team=tq.data||[];
   else{const basic=await a.db.from('profiles').select('id,email,full_name,role').order('created_at',{ascending:true});team=basic.data||[]}
-  return NextResponse.json({ok:true,leads,drafts:drafts||[],feedback:feedback||[],profile:a.profile,team},{headers:{'cache-control':'no-store'}});
+  return NextResponse.json({ok:true,leads,drafts:drafts||[],notes,feedback:feedback||[],profile:a.profile,team},{headers:{'cache-control':'no-store'}});
 }
 export async function POST(req:Request){
   const a=await requireProfile(req); if('error' in a) return NextResponse.json({ok:false,error:a.error},{status:a.status});
@@ -27,6 +35,16 @@ export async function POST(req:Request){
     const {data,error}=await a.db.from('feedback').insert({profile_id:a.profile.id,kind:body.kind||'bug',body:text}).select().single();
     if(error) return NextResponse.json({ok:false,error:error.message},{status:500});
     return NextResponse.json({ok:true,feedback:data});
+  }
+  if(body.type==='internal_note'){
+    const text=String(body.body||'').trim(); if(!text||!body.leadId)return NextResponse.json({ok:false,error:'Write internal note first'},{status:400});
+    const {data:lead}=await a.db.from('leads').select('id,assigned_reviewer').eq('id',body.leadId).maybeSingle();
+    if(!lead)return NextResponse.json({ok:false,error:'Lead not found'},{status:404});
+    const assignedOnly2=!!(a.profile.permissions&&a.profile.permissions.assigned_only)&&a.profile.role!=='admin'&&!a.profile.is_owner_secret;
+    if(assignedOnly2&&lead.assigned_reviewer!==a.profile.id&&!(a.profile.permissions&&a.profile.permissions.email_access))return NextResponse.json({ok:false,error:'Only assigned leads'},{status:403});
+    const {data,error}=await a.db.from('internal_notes').insert({lead_id:body.leadId,author_id:a.profile.id,assigner_id:lead.assigned_reviewer||a.profile.id,context:body.context||'lead',body:text}).select().single();
+    if(error)return NextResponse.json({ok:false,error:error.message},{status:500});
+    return NextResponse.json({ok:true,note:data});
   }
   if(body.type==='create'){
     const {data,error}=await a.db.from('leads').insert({company:body.company,website:body.website,country:body.country,service:body.service,pain_evidence:body.pain,contact:body.contact,source:'Manual',status:'new',added_by:'Muhammad Mehboob - Project Manager'}).select().single();

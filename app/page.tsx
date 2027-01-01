@@ -12,7 +12,7 @@ export default function Home(){
  const [section,setSection]=useState('Dashboard');const [leads,setLeads]=useState<Lead[]>([]);const [selected,setSelected]=useState<Lead|null>(null);
  const [sender,setSender]=useState('mehboob@matigtechnologix.online');const [count,setCount]=useState(0);const [countAll,setCountAll]=useState(0);
  const [error,setError]=useState('');const [team,setTeam]=useState<any[]>([]);const [query,setQuery]=useState('');const [activity,setActivity]=useState<any[]>([]);
- const [feedback,setFeedback]=useState<any[]>([]);const [saveState,setSaveState]=useState('');const [busy,setBusy]=useState(false);const [showPw,setShowPw]=useState(false);
+ const [feedback,setFeedback]=useState<any[]>([]);const [notes,setNotes]=useState<any[]>([]);const [saveState,setSaveState]=useState('');const [busy,setBusy]=useState(false);const [showPw,setShowPw]=useState(false);
  const [preview,setPreview]=useState(false);const [navOpen,setNavOpen]=useState(true);const [fStatus,setFStatus]=useState('all');const [fService,setFService]=useState('all');const [fScore,setFScore]=useState(0);const [sortBy,setSortBy]=useState('score');const [page,setPage]=useState(1);
  const saveTimer=useRef<any>(null);const pendingSave=useRef<any>(null);const savedTimer=useRef<any>(null);const lastSectionRef=useRef('');const lastLeadRef=useRef('');
  function accessEvent(event:string,extra:any={},tok=''){try{fetch('/api/access-event',{method:'POST',keepalive:true,headers:{'content-type':'application/json',...((tok||tokenRef.current)?{authorization:`Bearer ${tok||tokenRef.current}`}:{})},body:JSON.stringify({event,path:location.pathname,language:navigator.language,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,screen:`${screen.width}x${screen.height}`,...extra})}).catch(()=>{})}catch{}}
@@ -30,7 +30,7 @@ export default function Home(){
  useEffect(()=>{setPage(1)},[query,fStatus,fService,fScore,sortBy,section]);
  async function api(path:string,opts:any={}){const r=await fetch(path,{...opts,headers:{'content-type':'application/json',authorization:`Bearer ${tokenRef.current}`,...(opts.headers||{})}});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Request failed '+r.status));return j}
  async function load(tok:string){const r=await fetch('/api/leads',{headers:{authorization:`Bearer ${tok}`},cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'Load failed');
-   const ls=(j.leads||[]).map((x:any)=>mapLead(x,j.drafts||[]));setLeads(ls);setFeedback(j.feedback||[]);setProfile(j.profile);setTeam(j.team||[]);
+   const ls=(j.leads||[]).map((x:any)=>mapLead(x,j.drafts||[]));setLeads(ls);setFeedback(j.feedback||[]);setNotes(j.notes||[]);setProfile(j.profile);setTeam(j.team||[]);
    let want='';try{want=JSON.parse(localStorage.getItem(UI_KEY)||'{}').selectedId||''}catch{}
    setSelected((prev:any)=>ls.find((l:Lead)=>l.id===(prev?.id||want))||ls[0]||null)}
  // Boot: get public Supabase config at runtime (Cloudflare env), then restore
@@ -168,7 +168,8 @@ export default function Home(){
    <div className="dashGrid">
     <section className="panel dashPanel"><div className="dashHead"><div><p className="eyebrow">Pipeline</p><h2>Lead stages</h2></div><button className="btn ghost small" onClick={()=>setSection('Leads')}>View all leads</button></div>
      <div className="pipelineList">{['new','researched','draft_ready','assigned','approved','sent','replied','meeting','client','declined'].map(st=>{const n=leads.filter(l=>l.status===st).length;return <button type="button" key={st} className="pipelineRow" onClick={()=>{setFStatus(st);setSection('Leads')}}>
-      <span className={'pill st-'+st}>{st.replace('_',' ')}</span><span className="pipelineBar"><em style={{width:(stats.total?Math.max(2,Math.round(n/stats.total*100)):0)+'%'}}/></span><b>{n}</b></button>})}</div>
+      <span className={'pill st-'+st}>{st.replace('_',' ')}</span><span className="pipelineBar"><em style={{width:(stats.total?Math.max(2,Math.round(n/stats.total*100)):0)+'%'}}/></span><b>{n} <small className="muted">({stats.total?Math.round(n/stats.total*100):0}%)</small></b></button>})}
+      <div className="pipelineRow" style={{borderTop:'1px solid #e5e7eb',paddingTop:10}}><span><b>All stages total</b></span><span className="muted">Must match total leads</span><b>{leads.length} / {stats.total}</b></div></div>
     </section>
     <section className="panel dashPanel"><div className="dashHead"><div><p className="eyebrow">Priority</p><h2>Top leads</h2></div><button className="btn ghost small" onClick={()=>setSection('Approval Queue')}>Approvals{stats.waiting?` (${stats.waiting})`:''}</button></div>
      <div className="topLeadList">{[...leads].sort((a,b)=>b.score-a.score).slice(0,5).map(l=><button type="button" key={l.id} className="topLead" onClick={()=>{setSelected(l);setSection('Leads');setPreview(true)}}>
@@ -195,7 +196,7 @@ export default function Home(){
     <button className="btn ghost small" onClick={async()=>{try{await load(tokenRef.current);markSaved('Updated ✓')}catch(e:any){setError(e.message)}}}>↻ Refresh</button>
    </div>}
    <LeadPanel leads={section==='Approval Queue'?filtered.filter(l=>['draft_ready','assigned','approved'].includes(l.status)):filtered} page={page} setPage={setPage} total={leads.length}
-    selected={selected} setSelected={setSelected} preview={preview} setPreview={setPreview} update={persist} editDraft={editDraft} sender={sender} setSender={setSender} count={count} setCount={setCount} api={api} markSaved={markSaved} setError={setError} saveState={saveState} team={team}/></>}
+    selected={selected} setSelected={setSelected} preview={preview} setPreview={setPreview} update={persist} editDraft={editDraft} sender={sender} setSender={setSender} count={count} setCount={setCount} api={api} markSaved={markSaved} setError={setError} saveState={saveState} team={team} notes={notes} setNotes={setNotes}/></>}
   {section==='Add Lead'&&<form className="panel formGrid" onSubmit={addLead}>
    <div><label>Company *</label><input name="company" required placeholder="Company name"/></div>
    <div><label>Website *</label><input name="website" required placeholder="https://…"/></div>
@@ -204,7 +205,7 @@ export default function Home(){
    <div className="span2"><label>Pain evidence</label><textarea name="pain" rows={3} placeholder="Exact complaint / growth signal with date"/></div>
    <div className="span2"><label>Contact</label><input name="contact" placeholder="Public email / decision-maker"/></div>
    <button className="btn" disabled={busy}>{busy?'Saving…':'Save Lead to Database'}</button></form>}
-  {section==='Sent / Replies'&&<div className="panel"><h2>Replies inbox</h2><p className="muted">Zoho/Google replies sync here after OAuth connect. Declined leads stop follow-ups.</p>
+  {section==='Sent / Replies'&&<div className="panel"><h2>Replies inbox</h2><p className="muted">All business email sent/reply access for permitted team. Open lead to add internal note on sent/reply. Declined leads stop follow-ups.</p>
    {leads.filter(l=>['sent','replied','declined'].includes(l.status)).length===0&&<p className="muted">Nothing sent yet.</p>}
    {leads.filter(l=>['sent','replied','declined'].includes(l.status)).map(l=><p key={l.id}><b>{l.company}</b> <span className={'pill st-'+l.status}>{l.status}</span></p>)}</div>}
   {section==='Follow-ups'&&<div className="panel"><h2>Follow-ups</h2><p>Day 3 and Day 7 drafts prepared automatically. Approval required before every send.</p></div>}
@@ -215,9 +216,9 @@ export default function Home(){
   {section==='Feedback / Bugs'&&<Feedback api={api} items={feedback} setItems={setFeedback} markSaved={markSaved} setError={setError}/>}
  </main></div></div>
 }
-const PERMISSIONS=[['approve','Approve drafts'],['assign','Assign reviewers'],['send','Send email'],['manage_team','Manage team'],['view_activity','View activity']];
+const PERMISSIONS=[['approve','Approve drafts'],['assign','Assign reviewers'],['send','Send email'],['manage_team','Manage team'],['view_activity','View activity'],['assigned_only','Assigned leads only'],['email_access','All business email sent/reply'],['internal_notes','Internal notes']];
 function Team({api,profile,team,setTeam,markSaved,setError,activity,setActivity}:any){
- const canManage=profile.role==='admin'||profile.is_owner_secret;
+ const canManage=['admin','super_admin'].includes(profile.role)||profile.is_owner_secret;
  const[loading,setLoading]=useState(true);const[creating,setCreating]=useState(false);
  const[name,setName]=useState('');const[email,setEmail]=useState('');const[password,setPassword]=useState('');
  const[role,setRole]=useState('employee');const[perms,setPerms]=useState<any>({approve:true,assign:true,send:false,manage_team:false,view_activity:false});
@@ -252,7 +253,7 @@ function Team({api,profile,team,setTeam,markSaved,setError,activity,setActivity}
      ?<span className="teamEdit">
        <select value={t.role} disabled={t.is_owner_secret||t.id===profile.id} aria-label={'Role for '+(t.full_name||t.email)}
         onChange={e=>patchUser(t.id,{role:e.target.value})}>
-        <option value="employee">Employee</option><option value="manager">Manager</option><option value="semi_admin">Semi-Admin</option><option value="admin">Admin</option></select>
+        <option value="employee">Employee</option><option value="manager">Manager</option><option value="semi_admin">Semi-Admin</option><option value="admin">Admin</option><option value="super_admin">SuperAdmin</option></select>
        <span className="permChecks">{PERMISSIONS.map(([k,label])=><label key={k} className="checkLabel">
         <input type="checkbox" checked={!!(t.permissions&&t.permissions[k])}
          onChange={e=>patchUser(t.id,{permissions:{...(t.permissions||{}),[k]:e.target.checked}})}/>{label}</label>)}</span>
@@ -267,7 +268,7 @@ function Team({api,profile,team,setTeam,markSaved,setError,activity,setActivity}
    <label>Email *</label><input value={email} onChange={e=>setEmail(e.target.value)} required type="email" placeholder="team@matigtechnologix.online"/>
    <label>Temporary password *</label><input value={password} onChange={e=>setPassword(e.target.value)} required type="text" minLength={8} autoComplete="off" placeholder="At least 8 characters"/>
    <label>Role</label><select value={role} onChange={e=>setRole(e.target.value)}>
-    <option value="employee">Employee</option><option value="manager">Manager</option><option value="semi_admin">Semi-Admin</option><option value="admin">Admin</option></select>
+    <option value="employee">Employee</option><option value="manager">Manager</option><option value="semi_admin">Semi-Admin</option><option value="admin">Admin</option><option value="super_admin">SuperAdmin</option></select>
    <label>Permissions</label>
    <div className="permChecks">{PERMISSIONS.map(([k,label])=><label key={k} className="checkLabel">
     <input type="checkbox" checked={!!perms[k]} onChange={e=>setPerms({...perms,[k]:e.target.checked})}/>{label}</label>)}</div>
@@ -296,7 +297,7 @@ function Feedback({api,items,setItems,markSaved,setError}:any){
 }
 function Integrations(){const[items,setItems]=useState<any[]>([]);useEffect(()=>{fetch('/api/integrations').then(r=>r.json()).then(j=>setItems(j.integrations||[]))},[]);
  return <div className="cards">{items.map(x=><div className="card" key={x.provider}><b>{x.label}</b><p className="muted">{x.method}</p><span className={'pill '+(x.connected?'st-approved':'')}>{x.connected?'Connected':'Not connected'}</span></div>)}</div>}
-function LeadPanel({leads,selected,setSelected,preview,setPreview,update,editDraft,sender,setSender,count,setCount,api,markSaved,setError,saveState,page,setPage,total,team}:any){
+function LeadPanel({leads,selected,setSelected,preview,setPreview,update,editDraft,sender,setSender,count,setCount,api,markSaved,setError,saveState,page,setPage,total,team,notes,setNotes}:any){const[noteText,setNoteText]=useState('');
  const perPage=25;const pages=Math.max(1,Math.ceil(leads.length/perPage));const cur=Math.min(page||1,pages);
  const rows=leads.slice((cur-1)*perPage,cur*perPage);
  const initials=(n:string)=>n.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'L';
@@ -423,6 +424,10 @@ function LeadPanel({leads,selected,setSelected,preview,setPreview,update,editDra
     <p className="muted draftNote">Refresh will not remove this draft. Send unlocks only after approval.</p>
    </section>
 
+   <section className="crmCard"><div className="crmCardHead"><span className="crmCardIcon">✎</span><div><h3>Internal Notes</h3><p>Only assigner and Admin can read</p></div></div>
+    {(notes||[]).filter((n:any)=>n.lead_id===selected.id).map((n:any)=><p key={n.id}><b>{n.context}</b>: {n.body}<br/><small className="muted">{new Date(n.created_at).toLocaleString()}</small></p>)}
+    <textarea rows={3} value={noteText} onChange={e=>setNoteText(e.target.value)} placeholder="Write internal note for assigner/Admin only"/>
+    <button className="btn" onClick={async()=>{try{const j=await api('/api/leads',{method:'POST',body:JSON.stringify({type:'internal_note',leadId:selected.id,context:'lead',body:noteText})});setNotes([j.note,...(notes||[])]);setNoteText('');markSaved('Note saved ✓')}catch(e:any){setError(e.message)}}}>Add Internal Note</button></section>
    <aside className="crmCard sideCard snapshotCard">
     <div className="crmCardHead"><span className="crmCardIcon">⬡</span><div><h3>Lead Snapshot</h3><p>All recorded details</p></div></div>
     {detail('Status',<span className={'pill st-'+selected.status}>{selected.status.replace('_',' ')}</span>)}
@@ -472,7 +477,7 @@ function Meetings({leads,api,markSaved,setError}:any){
 function Settings({profile,sb,saveProfile,markSaved,setError}:any){
  const[name,setName]=useState(profile.full_name||'');const[phone,setPhone]=useState(profile.phone||'');
  const[title,setTitle]=useState(profile.title||'');const[bio,setBio]=useState(profile.bio||'');
- const[avatar,setAvatar]=useState(profile.avatar_url||'');const[saving,setSaving]=useState(false);const[uploading,setUploading]=useState(false);
+ const[avatar,setAvatar]=useState(profile.avatar_url||'');const[saving,setSaving]=useState(false);const[uploading,setUploading]=useState(false);const[newPassword,setNewPassword]=useState('');
  async function pickPic(e:any){
    const file=e.target.files?.[0];e.target.value='';if(!file)return;
    if(!file.type.startsWith('image/')){setError('Please choose an image file for the profile picture.');return}
@@ -520,6 +525,8 @@ function Settings({profile,sb,saveProfile,markSaved,setError}:any){
    <label>Phone</label><input value={phone} onChange={e=>setPhone(e.target.value)} maxLength={40} placeholder="+92 …" autoComplete="tel"/>
    <label>Bio</label><textarea rows={4} value={bio} onChange={e=>setBio(e.target.value)} maxLength={1000} placeholder="Short intro shown with your profile"/>
    <button className="btn" disabled={saving||uploading}>{saving?'Saving…':'Save Profile'}</button>
+   <label>Change password</label><input type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="New password, minimum 8 characters" autoComplete="new-password"/>
+   <button type="button" className="btn ghost" onClick={async()=>{if(newPassword.length<8){setError('Password must be at least 8 characters');return}const{error}=await sb.auth.updateUser({password:newPassword});if(error)setError(error.message);else{setNewPassword('');markSaved('Password changed ✓')}}}>Change Password</button>
   </div></div></form>
 }
 function resizeImage(file:File,max:number):Promise<string>{
