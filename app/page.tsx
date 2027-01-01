@@ -9,7 +9,7 @@ const UI_KEY='matig-leadmanager-ui';
 export default function Home(){
  const [sb,setSb]=useState<any>(null);const [booting,setBooting]=useState(true);const [configured,setConfigured]=useState(true);
  const [token,setToken]=useState('');const tokenRef=useRef('');const [profile,setProfile]=useState<Profile|null>(null);
- const [section,setSection]=useState('Dashboard');const [leads,setLeads]=useState<Lead[]>([]);const [selected,setSelected]=useState<Lead|null>(null);
+ const [section,setSection]=useState('Dashboard');const[leadType,setLeadType]=useState('new');const [leads,setLeads]=useState<Lead[]>([]);const [selected,setSelected]=useState<Lead|null>(null);
  const [sender,setSender]=useState('mehboob@matigtechnologix.online');const [count,setCount]=useState(0);const [countAll,setCountAll]=useState(0);
  const [error,setError]=useState('');const [team,setTeam]=useState<any[]>([]);const [query,setQuery]=useState('');const [activity,setActivity]=useState<any[]>([]);
  const [feedback,setFeedback]=useState<any[]>([]);const [notes,setNotes]=useState<any[]>([]);const [featureRequests,setFeatureRequests]=useState<any[]>([]);const [saveState,setSaveState]=useState('');const [busy,setBusy]=useState(false);const [showPw,setShowPw]=useState(false);
@@ -198,16 +198,16 @@ export default function Home(){
    <LeadPanel leads={section==='Approval Queue'?filtered.filter(l=>['draft_ready','assigned','approved'].includes(l.status)):filtered} page={page} setPage={setPage} total={leads.length}
     selected={selected} setSelected={setSelected} preview={preview} setPreview={setPreview} update={persist} editDraft={editDraft} sender={sender} setSender={setSender} count={count} setCount={setCount} api={api} markSaved={markSaved} setError={setError} saveState={saveState} team={team} notes={notes} setNotes={setNotes}/></>}
   {section==='Add Lead'&&<form className="panel formGrid" onSubmit={addLead}>
-   <div className="span2"><label>Add Lead Type *</label><select name="leadType"><option value="new">New Lead</option><option value="researched">Researched Lead</option></select></div>
+   <div className="span2"><label>Add Lead Type *</label><select name="leadType" value={leadType} onChange={e=>setLeadType(e.target.value)}><option value="new">New Lead</option><option value="researched">Researched Lead</option></select></div>
    <div><label>Company *</label><input name="company" required placeholder="Company name"/></div>
    <div><label>Website * (auto checked)</label><input name="website" required placeholder="https://example.com"/></div>
    <div><label>Country</label><select name="country"><option value="">Select country</option>{['United States','United Kingdom','Australia','Canada','Germany','France','Netherlands','UAE','Pakistan','Other'].map(c=><option key={c}>{c}</option>)}</select></div>
    <div><label>Service (optional, auto after research)</label><select name="service"><option value="">Auto select after research</option><option>Customer Support</option><option>QA</option><option>Web Development</option><option>Social Media</option><option>Lead Generation</option><option>Graphic Design</option><option>Digital Marketing</option><option>White-label</option></select></div>
-   <div><label>Score (researched only)</label><input name="score" type="number" min="0" max="100" placeholder="Auto suggested after research"/></div>
+   {leadType==='researched'&&<div><label>Score *</label><input name="score" type="number" min="0" max="100" placeholder="0-100" required/></div>}
    <div><label>Source</label><select name="source"><option>Manual</option><option>Meta Ad Library</option><option>LinkedIn</option><option>Facebook</option><option>Website</option><option>Referral</option></select></div>
-   <div><label>Decision maker</label><input name="decisionMaker" placeholder="Name + role"/></div>
+   {leadType==='researched'&&<div><label>Decision maker</label><input name="decisionMaker" placeholder="Name + role"/></div>}
    <div><label>Contact email</label><input name="contact" placeholder="Public business email"/></div>
-   <div className="span2"><label>Pain evidence (simple clear words)</label><textarea name="pain" rows={3} placeholder="Main problem, proof, date/source. Leave blank for New Lead research."/></div>
+   {leadType==='researched'?<div className='span2'><label>Pain evidence * simple clear</label><textarea name='pain' rows={3} required placeholder='Main problem, proof, date/source'/></div>:<div className='span2'><label>Note for research (optional)</label><textarea name='pain' rows={2} placeholder='Any note. Research will find pain evidence within 24 hours.'/></div>}
    <button className="btn" disabled={busy}>{busy?'Checking website & saving…':'Add Lead'}</button></form>}
   {section==='Sent / Replies'&&<div className="panel"><h2>Replies inbox</h2><p className="muted">All business email sent/reply access for permitted team. Open lead to add internal note on sent/reply. Declined leads stop follow-ups.</p>
    {leads.filter(l=>['sent','replied','declined'].includes(l.status)).length===0&&<p className="muted">Nothing sent yet.</p>}
